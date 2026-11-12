@@ -362,8 +362,8 @@ function PromoDateRangeModal({ from, to, onApply, onClose }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0">
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center">
               <CalendarDays className="w-5 h-5 text-gray-600" />
@@ -375,7 +375,7 @@ function PromoDateRangeModal({ from, to, onApply, onClose }: {
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
+        <div className="p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
           <div>
             <div className="text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-2">Quick select</div>
             <div className="grid grid-cols-2 gap-2">
@@ -403,7 +403,7 @@ function PromoDateRangeModal({ from, to, onApply, onClose }: {
           </div>
         </div>
 
-        <div className="px-5 py-4 border-t border-gray-100 flex items-center gap-3 flex-shrink-0">
+        <div className="px-6 py-5 border-t border-gray-100 flex items-center gap-3 flex-shrink-0">
           <button type="button" onClick={() => { setTempFrom(''); setTempTo('') }}
             className="flex-1 py-2.5 border border-gray-300 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors">
             Clear
@@ -510,8 +510,8 @@ function PromoRidesModal({ promo, onClose }: { promo: RidePromo; onClose: () => 
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[60] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="min-w-0">
             <div className="font-bold text-gray-900 text-sm truncate">{promo.name}</div>
             <div className="text-xs text-gray-400">{promo.rides.length} attractions included · {fmtDate(promo.promoDate)}</div>
@@ -521,7 +521,7 @@ function PromoRidesModal({ promo, onClose }: { promo: RidePromo; onClose: () => 
           </button>
         </div>
 
-        <div className="overflow-y-auto flex-1 p-4 space-y-3">
+        <div className="overflow-y-auto flex-1 p-6 space-y-4">
           {pageRides.map(r => (
             <div key={r.rideId} className="bg-gray-50 rounded-xl p-3.5 border border-gray-100">
               <div className="flex items-start justify-between gap-2 mb-2">
@@ -543,7 +543,7 @@ function PromoRidesModal({ promo, onClose }: { promo: RidePromo; onClose: () => 
           ))}
         </div>
 
-        <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between gap-3">
+        <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between gap-3">
           {promo.rides.length > RIDES_MODAL_PAGE_SIZE ? (
             <div className="flex items-center gap-2">
               <span className="text-xs text-gray-500">Page {page} of {totalPages}</span>
@@ -705,7 +705,7 @@ function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCance
 }) {
   return (
     <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+      <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${danger ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'}`}>
           {danger ? <Trash2 className="w-6 h-6" /> : <CheckCircle2 className="w-6 h-6" />}
         </div>
@@ -1359,8 +1359,8 @@ export default function AdminPromosPage() {
       {/* Create/Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 sticky top-0 bg-white z-10">
+          <div className="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="flex items-center justify-between px-8 py-6 border-b border-gray-100 sticky top-0 bg-white z-10">
               <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${editPromo ? 'bg-blue-50' : 'bg-emerald-50'}`}>
                   {editPromo ? <Pencil className="w-5 h-5 text-blue-600" /> : <Plus className="w-5 h-5 text-emerald-600" />}
@@ -1380,7 +1380,7 @@ export default function AdminPromosPage() {
                 bubble ("Value must be less than or equal to...") never
                 appears; every check now runs in handleSubmit and reports
                 via toast instead. */}
-            <form onSubmit={handleSubmit} noValidate className="p-6 space-y-5">
+            <form onSubmit={handleSubmit} noValidate className="p-8 space-y-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Bundle photo {!editPromo && <span className="text-red-500">*</span>}

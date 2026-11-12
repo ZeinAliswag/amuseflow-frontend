@@ -3,11 +3,14 @@ import {
   Bell, CheckCheck, X, Calendar, Ticket,
   Search, ChevronLeft, ChevronRight, CalendarDays, ChevronDown,
   Shield, HardHat, UserRound, User as UserIcon,
-  XCircle, Wallet, PartyPopper
+  XCircle, Wallet, PartyPopper, 
 } from 'lucide-react'
 import type { Notification, PaginationRequest } from '../../types'
 import { notificationApi } from '../../services/api'
 import toast from 'react-hot-toast'
+import { useAuth } from '../../hooks/useAuth'
+import { ExportModal, ExportMenu, type ExportFormat } from '../../components/shared/ExportModal'
+import { exportReportExcel, exportReportPdf, type ReportColumn } from '../../components/shared/exportReport'
 
 const READ_OPTS = [
   { label: 'Unread', value: 'false' },
@@ -325,8 +328,8 @@ function DateRangeModal({ from, to, onApply, onClose }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0">
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center">
               <CalendarDays className="w-5 h-5 text-gray-600" />
@@ -338,7 +341,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
+        <div className="p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
           <div>
             <div className="text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-2">Quick select</div>
             <div className="grid grid-cols-2 gap-2">
@@ -366,7 +369,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
           </div>
         </div>
 
-        <div className="px-5 py-4 border-t border-gray-100 flex items-center gap-3 flex-shrink-0">
+        <div className="px-6 py-5 border-t border-gray-100 flex items-center gap-3 flex-shrink-0">
           <button type="button" onClick={() => { setTempFrom(''); setTempTo('') }}
             className="flex-1 py-2.5 border border-gray-300 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors">
             Clear
@@ -448,6 +451,10 @@ export default function AdminNotificationsPage() {
   const [search, setSearch]         = useState('')
   const [unreadCount, setUnreadCount] = useState(0)
   const [markingAll, setMarkingAll] = useState(false)
+  const { user } = useAuth()
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('pdf')
+  const [exportOpen, setExportOpen] = useState(false)
+  const [exporting, setExporting]   = useState(false)
 
   useEffect(() => { fetchNotifications(); fetchUnreadCount() }, [params, readFilter, dateFrom, dateTo])
 
@@ -528,6 +535,58 @@ export default function AdminNotificationsPage() {
     finally { setMarkingAll(false) }
   }
 
+  // ✅ NEW — PDF / Excel / CSV export of every notification matching the
+  // current filters (pages through all results; backend caps pageSize at 100).
+  const exportFiltersSummary = [
+    'Booking cancellations',
+    readFilter && `Status: ${readFilter === 'true' ? 'Read' : 'Unread'}`,
+    params.search && `Search: "${params.search}"`,
+    (dateFrom || dateTo) && `Date: ${dateFrom || '…'} to ${dateTo || '…'}`,
+  ].filter(Boolean).join('  ·  ')
+  const exportBase = `amuseflow-notifications-${new Date().toISOString().slice(0, 10)}`
+
+  const doExport = async (format: ExportFormat) => {
+    setExporting(true)
+    try {
+      const rows: Notification[] = []
+      let page = 1
+      const pageSize = 100
+      while (true) {
+        const res = await notificationApi.getAllAdmin({
+          page, pageSize, search: params.search,
+          isRead: readFilter || undefined,
+          fromDate: dateFrom || undefined,
+          toDate: dateTo || undefined,
+          cancelledOnly: true,
+        } as any)
+        const d = res.data?.data ?? res.data
+        const batch: Notification[] = Array.isArray(d) ? d : (d?.data ?? [])
+        rows.push(...batch)
+        const totalPages: number = (res.data?.pagination ?? d?.pagination)?.totalPages ?? 1
+        if (batch.length < pageSize || page >= totalPages) break
+        page++
+      }
+      if (rows.length === 0) { setExportOpen(false); toast.error('No notifications match the current filters.'); return }
+
+      const rowNo = new Map(rows.map((r, i) => [r, i + 1]))
+      const columns: ReportColumn<Notification>[] = [
+        { header: 'No.', width: 8, value: r => rowNo.get(r) },
+        { header: 'Date & Time', width: 24, value: r => new Date(r.createdAt).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) },
+        { header: 'Visitor', width: 24, value: r => r.recipientName },
+        { header: 'Username', width: 20, value: r => r.recipientUsername },
+        { header: 'Title', width: 24, value: r => r.title },
+        { header: 'Message', width: 60, value: r => r.message },
+        { header: 'Status', breakdown: true, width: 12, value: r => r.isRead ? 'Read' : 'Unread' },
+      ]
+      const meta = { title: 'Notifications Report', filters: exportFiltersSummary, preparedBy: user?.fullName ?? 'Admin' }
+      if (format === 'xlsx') await exportReportExcel(exportBase, rows, columns, meta)
+      else if (format === 'pdf') await exportReportPdf(exportBase, rows, columns, meta)
+      setExportOpen(false)
+      toast.success(`Exported ${rows.length} notification${rows.length === 1 ? '' : 's'} — downloaded successfully.`)
+    } catch { toast.error('Failed to export notifications.') }
+    finally { setExporting(false) }
+  }
+
   const grouped = groupByDate(notifications)
 
   return (
@@ -579,6 +638,9 @@ export default function AdminNotificationsPage() {
           from={dateFrom} to={dateTo}
           onClick={() => setDateModalOpen(true)}
         />
+
+        <ExportMenu disabled={exporting} onSelect={f => { setExportFormat(f); setExportOpen(true) }}
+          className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors" />
       </div>
 
       {/* Feed — standalone cards on the page background, grouped by day */}
@@ -700,6 +762,17 @@ export default function AdminNotificationsPage() {
           onClose={() => setDateModalOpen(false)}
         />
       )}
+
+      <ExportModal
+        open={exportOpen}
+        format={exportFormat}
+        entityLabel="notifications"
+        filtersSummary={exportFiltersSummary}
+        fileBase={exportBase}
+        loading={exporting}
+        onConfirm={doExport}
+        onCancel={() => setExportOpen(false)}
+      />
     </div>
   )
 }

@@ -281,20 +281,20 @@ export function Modal({ open = true, onClose, title, children, size = 'md' }: {
   open?: boolean; onClose: () => void; title: string; children: ReactNode; size?: 'sm' | 'md' | 'lg'
 }) {
   if (!open) return null
-  const widths = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl' }
+  const widths = { sm: 'max-w-lg', md: 'max-w-2xl', lg: 'max-w-4xl' }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className={`relative bg-white rounded-2xl shadow-xl w-full ${widths[size]} max-h-[90vh] overflow-y-auto`}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-          <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
+        <div className="flex items-center justify-between px-7 py-5 border-b border-gray-100">
+          <h3 className="text-xl font-semibold text-gray-900">{title}</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
-        <div className="p-6">{children}</div>
+        <div className="p-7 sm:p-8">{children}</div>
       </div>
     </div>
   )
@@ -346,39 +346,3 @@ export function SearchBar({ value, onChange, placeholder = 'Search...' }: {
   )
 }
 
-// ── CSV export ────────────────────────────────────────────────
-// ✅ NEW — client-side CSV export shared by the Admin Bookings, Users, and
-// Logs tables. Takes the rows already loaded on screen (the current page's
-// filtered/sorted result) plus a column list describing how to turn each
-// row into a cell, builds a CSV string, and triggers a browser download —
-// no backend endpoint needed since the data is already in memory.
-export interface CsvColumn<T> {
-  header: string
-  value: (row: T) => string | number | null | undefined
-}
-
-// Escapes a single CSV field: wraps in quotes (and doubles any inner
-// quotes) whenever the value contains a comma, quote, or newline — the
-// minimum needed for Excel/Sheets to read it back correctly.
-function csvEscape(value: string | number | null | undefined): string {
-  const s = value === null || value === undefined ? '' : String(value)
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
-
-export function exportToCsv<T>(filename: string, rows: T[], columns: CsvColumn<T>[]) {
-  const header = columns.map(c => csvEscape(c.header)).join(',')
-  const body = rows.map(row => columns.map(c => csvEscape(c.value(row))).join(',')).join('\n')
-  // Leading BOM so Excel opens UTF-8 (₱, non-ASCII names, etc.) correctly
-  // instead of mangling it into Latin-1 gibberish.
-  const csv = '﻿' + [header, body].filter(Boolean).join('\n')
-
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename.endsWith('.csv') ? filename : `${filename}.csv`
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
-}

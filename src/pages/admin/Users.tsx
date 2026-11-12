@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   Plus, Pencil, UserCheck, UserX, Users, Filter,
-  Shield, Key, CheckCircle2, Lock, UserCog, Loader2, ChevronDown, Phone, Download
+  Shield, Key, CheckCircle2, Lock, UserCog, Loader2, ChevronDown, Phone, Link2, Copy, 
 } from 'lucide-react'
 import type { User, PagedResponse, PaginationRequest } from '../../types'
-import api from '../../services/api'
+import api, { userApi } from '../../services/api'
 import {
   Card, Modal, SearchBar
 } from '../../components/shared'
-import { exportReportCsv, exportReportExcel } from '../../components/shared/exportReport'
+import { exportReportExcel, exportReportPdf } from '../../components/shared/exportReport'
 import type { ReportColumn } from '../../components/shared/exportReport'
-import { ExportModal } from '../../components/shared/ExportModal'
+import { ExportModal, ExportMenu } from '../../components/shared/ExportModal'
 import type { ExportFormat } from '../../components/shared/ExportModal'
 import { useAuth } from '../../hooks/useAuth'
 import toast from 'react-hot-toast'
@@ -168,7 +168,7 @@ function ConfirmModal({
 }) {
   return (
     <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+      <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${
           danger ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'
         }`}>
@@ -217,7 +217,7 @@ export default function AdminUsersPage() {
   // Edit modal
   const [editOpen, setEditOpen]     = useState(false)
   const [editUser, setEditUser]     = useState<User | null>(null)
-  const [editTab, setEditTab]       = useState<'role' | 'password'>('role')
+  const [editTab, setEditTab]       = useState<'role' | 'password' | 'reset'>('role')
   const [newRole, setNewRole]       = useState('')
   const [newPw, setNewPw]           = useState('')
   const [confirmPwVal, setConfirmPwVal] = useState('')
@@ -227,9 +227,13 @@ export default function AdminUsersPage() {
   // Confirm modals
   const [confirmRole, setConfirmRole]     = useState(false)
   const [confirmPw, setConfirmPw]         = useState(false)
+  // ✅ NEW — admin-issued password reset link (shown once)
+  const [confirmReset, setConfirmReset]   = useState(false)
+  const [resetLink, setResetLink]         = useState<{ url: string; expiresAt: string } | null>(null)
   const [toggleTarget, setToggleTarget]   = useState<User | null>(null)
   const [toggleLoading, setToggleLoading] = useState(false)
   const [exporting, setExporting]         = useState(false)
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('pdf')
   const [exportOpen, setExportOpen]       = useState(false)
   const { user: me } = useAuth()
 
@@ -341,6 +345,7 @@ export default function AdminUsersPage() {
     setEditUser(user); setNewRole(user.role)
     setNewPw(''); setConfirmPwVal('')
     setEditContactNumber(formatPHMobile(user.contactNumber ?? ''))
+    setResetLink(null)
     setEditTab('role'); setEditOpen(true)
   }
 
@@ -348,6 +353,27 @@ export default function AdminUsersPage() {
     if (!editUser) return
     if (newRole === editUser.role) { toast.error('Role is already ' + newRole); return }
     setConfirmRole(true)
+  }
+
+  const doIssueResetLink = async () => {
+    if (!editUser) return
+    setEditSaving(true)
+    try {
+      const res = await userApi.initiatePasswordReset(editUser.id)
+      const d = res.data?.data ?? res.data
+      setResetLink({ url: `${window.location.origin}/reset-password?token=${d.token}`, expiresAt: d.expiresAt })
+      setConfirmReset(false)
+      toast.success('Reset link created. Share it with the user.')
+    } catch (e: any) {
+      setConfirmReset(false)
+      toast.error(e.response?.data?.message ?? 'Failed to create the reset link.')
+    } finally { setEditSaving(false) }
+  }
+
+  const copyResetLink = async () => {
+    if (!resetLink) return
+    try { await navigator.clipboard.writeText(resetLink.url); toast.success('Link copied.') }
+    catch { toast.error('Couldn\'t copy — select the link and copy it manually.') }
   }
 
   const doSaveRole = async () => {
@@ -493,18 +519,18 @@ export default function AdminUsersPage() {
 
       const rowNo = new Map(data.map((u, i) => [u, i + 1]))
       const columns: ReportColumn<User>[] = [
-        { header: 'No.', width: 8, align: 'center', value: u => rowNo.get(u) },
+        { header: 'No.', width: 8, value: u => rowNo.get(u) },
         { header: 'Full Name', width: 28, value: u => u.fullName },
         { header: 'Username', width: 22, value: u => u.username },
-        { header: 'Role', width: 18, align: 'center', value: u => u.role },
+        { header: 'Role', breakdown: true, width: 18, value: u => u.role },
         { header: 'Contact Number', width: 16, value: u => u.contactNumber ?? '' },
-        { header: 'Status', width: 14, align: 'center', value: u => u.isActive ? 'Active' : 'Deactivated' },
-        { header: 'Joined', width: 16, align: 'center', value: u => new Date(u.createdAt).toLocaleDateString('en-PH') },
+        { header: 'Status', breakdown: true, width: 14, value: u => u.isActive ? 'Active' : 'Deactivated' },
+        { header: 'Joined', width: 16, value: u => new Date(u.createdAt).toLocaleDateString('en-PH') },
       ]
       const meta = { title: 'Users Report', filters: exportFiltersSummary, preparedBy: me?.fullName ?? 'Admin' }
       const base = `amuseflow-users-${new Date().toISOString().slice(0, 10)}`
       if (format === 'xlsx') await exportReportExcel(base, data, columns, meta)
-      else exportReportCsv(base, data, columns, meta)
+      else if (format === 'pdf') await exportReportPdf(base, data, columns, meta)
       setExportOpen(false)
       toast.success(`Exported ${data.length} user${data.length === 1 ? '' : 's'} — downloaded successfully.`)
     } catch { toast.error('Failed to export users.') }
@@ -552,11 +578,8 @@ export default function AdminUsersPage() {
         />
 
         {/* Export CSV */}
-        <button type="button" onClick={() => setExportOpen(true)} disabled={exporting}
-          className="ml-auto flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-          <Download className="w-3.5 h-3.5 text-gray-400" />
-          Export
-        </button>
+        <ExportMenu disabled={exporting} onSelect={f => { setExportFormat(f); setExportOpen(true) }}
+          className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors" />
       </div>
 
       <Card>
@@ -769,7 +792,7 @@ export default function AdminUsersPage() {
       <Modal open={editOpen} onClose={() => setEditOpen(false)}
         title={`Edit user — ${editUser?.fullName}`} size="sm">
         {editUser && (
-          <div className="flex items-center gap-3 mb-5 p-3 bg-gray-50 rounded-xl border border-gray-100">
+          <div className="flex items-center gap-3 mb-6 p-4 bg-gray-50 rounded-xl border border-gray-100">
             <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0 ${
               editUser.role === 'Admin' ? 'bg-blue-100 text-blue-700'
               : editUser.role === 'Ride Attendant' ? 'bg-amber-100 text-amber-700'
@@ -785,7 +808,7 @@ export default function AdminUsersPage() {
         )}
 
         {/* Tab switcher */}
-        <div className="flex bg-gray-100 rounded-xl p-1 mb-5">
+        <div className="flex bg-gray-100 rounded-xl p-1.5 mb-6">
           <button onClick={() => setEditTab('role')}
             className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all ${
               editTab === 'role' ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700'
@@ -796,9 +819,60 @@ export default function AdminUsersPage() {
             className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all ${
               editTab === 'password' ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700'
             }`}>
-            <Key className="w-4 h-4" /> Change credentials
+            <Key className="w-4 h-4" /> Credentials
+          </button>
+          <button onClick={() => setEditTab('reset')}
+            className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all ${
+              editTab === 'reset' ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-700'
+            }`}>
+            <Link2 className="w-4 h-4" /> Reset link
           </button>
         </div>
+
+        {/* ✅ NEW — Reset link tab: admin issues a one-time link; never sees a password */}
+        {editTab === 'reset' && editUser && (
+          <div className="space-y-5">
+            <p className="text-sm text-gray-500 leading-relaxed">
+              Create a one-time link the user can open to choose their own new password. You never see or set their password.
+              The link works once and expires in 30 minutes. Creating a new link cancels any earlier one.
+            </p>
+
+            {!editUser.isActive && (
+              <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                This account is deactivated — reactivate it before issuing a reset link.
+              </div>
+            )}
+
+            {resetLink ? (
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-gray-700">Reset link (shown only once)</label>
+                <div className="flex items-stretch gap-2">
+                  <input readOnly value={resetLink.url} onFocus={e => e.currentTarget.select()}
+                    className="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg text-xs bg-gray-50 text-gray-700" />
+                  <button onClick={copyResetLink}
+                    className="flex items-center gap-1.5 px-3 py-2 bg-emerald-600 text-white rounded-lg text-xs font-medium hover:bg-emerald-700">
+                    <Copy className="w-3.5 h-3.5" /> Copy
+                  </button>
+                </div>
+                <div className="text-[11px] text-gray-500">
+                  Expires {new Date(resetLink.expiresAt).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}.
+                  Give it to {editUser.fullName} directly — there's no email to send it to.
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button onClick={() => setEditOpen(false)}
+                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors">
+                Close
+              </button>
+              <button onClick={() => setConfirmReset(true)} disabled={editSaving || !editUser.isActive}
+                className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium hover:bg-emerald-700 transition-colors disabled:opacity-60">
+                <Link2 className="w-4 h-4" /> {resetLink ? 'Create a new link' : 'Create reset link'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Change role tab */}
         {editTab === 'role' && (
@@ -909,6 +983,7 @@ export default function AdminUsersPage() {
 
       <ExportModal
         open={exportOpen}
+        format={exportFormat}
         entityLabel="users"
         filtersSummary={exportFiltersSummary}
         fileBase={`amuseflow-users-${new Date().toISOString().slice(0, 10)}`}
@@ -928,6 +1003,20 @@ export default function AdminUsersPage() {
           onConfirm={doCreateStaff}
           onCancel={() => setConfirmCreate(false)}
           loading={creating}
+        />
+      )}
+
+      {/* ── Confirm: issue password reset link ── */}
+      {confirmReset && editUser && (
+        <ConfirmModal
+          icon={<Link2 className="w-6 h-6" />}
+          title="Create a password reset link?"
+          message={`Create a one-time reset link for ${editUser.fullName} (@${editUser.username})?`}
+          sub="Any earlier reset link for this user will stop working."
+          confirmLabel="Yes, create link"
+          onConfirm={doIssueResetLink}
+          onCancel={() => setConfirmReset(false)}
+          loading={editSaving}
         />
       )}
 

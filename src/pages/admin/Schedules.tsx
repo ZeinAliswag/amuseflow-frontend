@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Plus, Pencil, Calendar, Clock, Users, CheckCircle2, Trash2, Loader2, X, ChevronDown, Search, ChevronRight, ChevronLeft, UserCog, AlarmClock, Tag } from 'lucide-react'
 import type { Schedule, Ride, User } from '../../types'
 import api, { operatingHoursApi } from '../../services/api'
+import { TimePicker } from '../../components/shared/TimePicker'
 import toast from 'react-hot-toast'
 
 const emptyForm = {
@@ -188,7 +189,7 @@ function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCance
 }) {
   return (
     <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+      <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${danger ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'}`}>
           {danger ? <Trash2 className="w-6 h-6" /> : <CheckCircle2 className="w-6 h-6" />}
         </div>
@@ -348,8 +349,8 @@ function DayModal({ date, schedules, onClose, onEdit, onDelete}: {
 
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[80vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+      <div className="bg-white rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div>
             <div className="font-bold text-gray-900">{label}</div>
             <div className="text-xs text-gray-400">{schedules.length} schedule{schedules.length !== 1 ? 's' : ''}</div>
@@ -383,7 +384,7 @@ function DayModal({ date, schedules, onClose, onEdit, onDelete}: {
           </div>
         )}
 
-        <div className="overflow-y-auto flex-1 p-4 space-y-3">
+        <div className="overflow-y-auto flex-1 p-6 space-y-4">
           {filtered.length === 0 ? (
             <div className="flex flex-col items-center py-8 text-gray-400">
               <Calendar className="w-10 h-10 mb-2 text-gray-200" />
@@ -413,7 +414,7 @@ function DayModal({ date, schedules, onClose, onEdit, onDelete}: {
         </div>
 
         {units.length > DAY_MODAL_PAGE_SIZE && (
-          <div className="flex items-center justify-between px-5 py-3 border-t border-gray-100 bg-gray-50 flex-shrink-0">
+          <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 bg-gray-50 flex-shrink-0">
             <span className="text-xs text-gray-500">
               Page <strong>{page}</strong> of <strong>{totalPages}</strong>
             </span>
@@ -449,146 +450,7 @@ function DayModal({ date, schedules, onClose, onEdit, onDelete}: {
 // ── Time Picker — tactile stepper spinner ────────────────────────
 // Big digits with up/down arrows (and mouse-wheel support) for hour
 // and minute — no lists, no popups, just click/scroll to dial it in.
-function SpinnerDigit({ value, onUp, onDown, label, disableUp, disableDown }: {
-  value: string; onUp: () => void; onDown: () => void; label: string
-  disableUp?: boolean; disableDown?: boolean
-}) {
-  return (
-    <div className="flex flex-col items-center">
-      <button type="button" onClick={onUp} disabled={disableUp} tabIndex={-1}
-        className={`w-8 h-5 flex items-center justify-center rounded-t-md transition-colors ${
-          disableUp ? 'text-gray-200 cursor-not-allowed' : 'text-gray-400 hover:text-emerald-600 hover:bg-emerald-50'
-        }`}>
-        <ChevronDown className="w-3.5 h-3.5 rotate-180" />
-      </button>
-      <div
-        onWheel={e => { e.preventDefault(); e.deltaY < 0 ? onUp() : onDown() }}
-        className="w-10 text-center text-lg font-bold text-gray-900 select-none py-0.5 cursor-ns-resize"
-        title={`Scroll to change ${label}`}>
-        {value}
-      </div>
-      <button type="button" onClick={onDown} disabled={disableDown} tabIndex={-1}
-        className={`w-8 h-5 flex items-center justify-center rounded-b-md transition-colors ${
-          disableDown ? 'text-gray-200 cursor-not-allowed' : 'text-gray-400 hover:text-emerald-600 hover:bg-emerald-50'
-        }`}>
-        <ChevronDown className="w-3.5 h-3.5" />
-      </button>
-    </div>
-  )
-}
 
-function TimePicker({ value, onChange, accent = 'emerald', minTime, maxTime }: {
-  value: string; onChange: (v: string) => void; accent?: 'emerald' | 'red'; minTime?: string
-  // ✅ NEW — ceiling (the park's closing time). Together with minTime (today's
-  // clock and/or the park's opening time) this defines the only window of
-  // times that can be dialled in: nothing earlier than minTime or later than
-  // maxTime can be selected or even reached with the arrows.
-  maxTime?: string
-}) {
-  const parse24 = (v: string) => {
-    if (!v) return { hour12: 12, minute: 0, period: 'AM' as 'AM'|'PM' }
-    const [hStr, mStr] = v.split(':')
-    let h = parseInt(hStr, 10)
-    const m = parseInt(mStr, 10)
-    const period: 'AM'|'PM' = h >= 12 ? 'PM' : 'AM'
-    let hour12 = h % 12
-    if (hour12 === 0) hour12 = 12
-    return { hour12, minute: m, period }
-  }
-
-  // ✅ NEW — an empty picker used to show 12:00 AM, i.e. a time far outside
-  // the allowed window. It now starts at the earliest allowed time instead
-  // (the park's opening, or "now" when scheduling for today).
-  const { hour12, minute, period } = parse24(value || minTime || '')
-
-  const to24 = (h12: number, m: number, p: 'AM'|'PM') => {
-    let h = h12 % 12
-    if (p === 'PM') h += 12
-    return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`
-  }
-
-  // ── Floor enforcement — when scheduling for today, the caller passes
-  // minTime = the current "HH:mm". Both strings are 24-hour zero-padded,
-  // so plain string comparison tells us if a candidate time is too early. ──
-  const clampToMin = (h12: number, m: number, p: 'AM'|'PM') => {
-    const candidate = to24(h12, m, p)
-    if (minTime && candidate < minTime) return onChange(minTime)
-    if (maxTime && candidate > maxTime) return onChange(maxTime)
-    onChange(candidate)
-  }
-
-  const atFloor = !!minTime && to24(hour12, minute, period) <= minTime
-  // Only meaningful once a value is chosen (an empty picker renders 12:00 AM).
-  const atCeiling = !!maxTime && to24(hour12, minute, period) >= maxTime
-
-  const bumpHour = (delta: number) => {
-    if (delta < 0 && atFloor) return
-    if (delta > 0 && atCeiling) return
-    let h = hour12 + delta
-    if (h > 12) h = 1
-    if (h < 1) h = 12
-    clampToMin(h, minute, period)
-  }
-  const bumpMinute = (delta: number) => {
-    if (delta < 0 && atFloor) return
-    if (delta > 0 && atCeiling) return
-    let m = minute + delta
-    if (m > 59) m = 0
-    if (m < 0) m = 59
-    clampToMin(hour12, m, period)
-  }
-
-  // A whole AM/PM half can be entirely in the past today (e.g. it's
-  // 4:32 PM, so AM is off the table) — disable the button instead of
-  // letting it silently snap back to the floor.
-  const periodDisabled = (p: 'AM'|'PM') => {
-    const latestInPeriod = p === 'AM' ? '11:59' : '23:59'
-    const earliestInPeriod = p === 'AM' ? '00:00' : '12:00'
-    if (minTime && latestInPeriod < minTime) return true     // whole half is before the window
-    if (maxTime && earliestInPeriod > maxTime) return true   // whole half is after the window
-    return false
-  }
-
-  const selectPeriod = (p: 'AM'|'PM') => {
-    if (periodDisabled(p)) return
-    clampToMin(hour12, minute, p)
-  }
-
-  const ring = accent === 'red' ? 'focus-within:ring-red-300' : 'focus-within:ring-emerald-300'
-  const iconColor = accent === 'red' ? 'text-red-400' : 'text-gray-400'
-  const periodActive = accent === 'red' ? 'bg-red-600' : 'bg-emerald-600'
-
-  return (
-    <div className={`flex items-center gap-2 border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus-within:ring-2 ${ring} w-fit`}>
-      <Clock className={`w-4 h-4 flex-shrink-0 ${iconColor}`} />
-
-      <SpinnerDigit value={String(hour12).padStart(2,'0')} label="hour"
-        onUp={() => bumpHour(1)} onDown={() => bumpHour(-1)} disableUp={atCeiling} disableDown={atFloor} />
-
-      <span className="text-gray-300 font-bold">:</span>
-
-      <SpinnerDigit value={String(minute).padStart(2,'0')} label="minute"
-        onUp={() => bumpMinute(1)} onDown={() => bumpMinute(-1)} disableUp={atCeiling} disableDown={atFloor} />
-
-      <div className="flex flex-col gap-0.5 ml-1">
-        {(['AM','PM'] as const).map(p => {
-          const disabled = periodDisabled(p)
-          return (
-            <button key={p} type="button" onClick={() => selectPeriod(p)}
-              disabled={disabled}
-              className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
-                disabled
-                  ? 'bg-gray-50 text-gray-300 cursor-not-allowed'
-                  : period === p ? `${periodActive} text-white` : 'bg-gray-100 text-gray-500 hover:text-gray-700'
-              }`}>
-              {p}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
 
 
 // ── Searchable Dropdown ────────────────────────────────────────
@@ -1370,8 +1232,8 @@ export default function AdminSchedulesPage() {
       {/* Create / Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-5 sticky top-0 bg-white z-10 border-b border-gray-100">
+          <div className="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="flex items-center justify-between px-8 py-6 sticky top-0 bg-white z-10 border-b border-gray-100">
               <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${editSched ? 'bg-blue-50' : 'bg-emerald-50'}`}>
                   {editSched ? <Pencil className="w-5 h-5 text-blue-600" /> : <Plus className="w-5 h-5 text-emerald-600" />}
@@ -1391,7 +1253,7 @@ export default function AdminSchedulesPage() {
                 bubble ("Value must be less than or equal to...") never
                 appears; every check already runs in handleSubmitClick and
                 reports via toast instead. */}
-            <form onSubmit={handleSubmitClick} noValidate className="p-6 space-y-4">
+            <form onSubmit={handleSubmitClick} noValidate className="p-8 space-y-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Attraction <span className="text-red-500">*</span></label>
                 <SearchableSelect

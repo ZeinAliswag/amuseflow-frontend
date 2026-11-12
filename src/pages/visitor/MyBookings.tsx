@@ -169,8 +169,8 @@ function BookingRidesModal({ name, promoDate, rides, onClose }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[60] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="min-w-0">
             <div className="font-bold text-gray-900 text-sm truncate">{name}</div>
             <div className="text-xs text-gray-400">
@@ -182,7 +182,7 @@ function BookingRidesModal({ name, promoDate, rides, onClose }: {
           </button>
         </div>
 
-        <div className="overflow-y-auto flex-1 p-4 space-y-3">
+        <div className="overflow-y-auto flex-1 p-6 space-y-4">
           {pageRides.map(r => (
             <div key={r.rideId} className="bg-gray-50 rounded-xl p-3.5 border border-gray-100">
               <div className="font-semibold text-gray-900 text-sm mb-2">{r.rideName}</div>
@@ -201,7 +201,7 @@ function BookingRidesModal({ name, promoDate, rides, onClose }: {
           ))}
         </div>
 
-        <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between gap-3">
+        <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between gap-3">
           {rides.length > RIDES_MODAL_PAGE_SIZE ? (
             <div className="flex items-center gap-2">
               <span className="text-xs text-gray-500">Page {page} of {totalPages}</span>
@@ -232,7 +232,7 @@ function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCance
 }) {
   return (
     <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+      <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${danger ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'}`}>
           {danger ? <XCircle className="w-6 h-6" /> : <CheckCircle2 className="w-6 h-6" />}
         </div>
@@ -267,7 +267,7 @@ function ReviewModal({ rideName, onSubmit, onCancel, loading }: {
 
   return (
     <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+      <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4 bg-amber-100 text-amber-600">
           <Star className="w-6 h-6" />
         </div>
@@ -504,8 +504,8 @@ function DateRangeModal({ from, to, onApply, onClose }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0">
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center">
               <CalendarDays className="w-5 h-5 text-slate-600" />
@@ -517,7 +517,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
+        <div className="p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
           <div>
             <div className="text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-2">Quick select</div>
             <div className="grid grid-cols-2 gap-2">
@@ -545,7 +545,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
           </div>
         </div>
 
-        <div className="px-5 py-4 border-t border-gray-100 flex items-center gap-3 flex-shrink-0">
+        <div className="px-6 py-5 border-t border-gray-100 flex items-center gap-3 flex-shrink-0">
           <button type="button" onClick={() => { setTempFrom(''); setTempTo('') }}
             className="flex-1 py-2.5 border border-gray-300 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors">
             Clear
@@ -605,8 +605,8 @@ function BookingDetailModal({ booking, onClose, onViewRides }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[75] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0">
+      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 overflow-hidden ${b.promoId ? 'bg-pink-100 text-pink-700' : 'bg-emerald-100 text-emerald-700'}`}>
               {imageUrl ? (

@@ -90,12 +90,25 @@ export const userApi = {
   changePassword: (payload: { userId: number; newPassword: string; confirmPassword: string }) =>
     api.put(`/api/user/${payload.userId}/password`, payload),
 
+  // ✅ NEW — admin issues a one-time password reset link (token returned once)
+  initiatePasswordReset: (id: number) =>
+    api.post(`/api/user/${id}/password-reset`),
+
   activate: (id: number) =>
     api.put(`/api/user/${id}/active`, null, { params: { isActive: true } }),
 
   deactivate: (id: number) =>
     api.put(`/api/user/${id}/active`, null, { params: { isActive: false } }),
 }
+// ✅ NEW — public (no login) endpoints behind the admin-issued reset link page.
+export const passwordResetApi = {
+  validate: (token: string) =>
+    api.get('/api/auth/password-reset/validate', { params: { token } }),
+
+  complete: (payload: { token: string; newPassword: string; confirmPassword: string }) =>
+    api.post('/api/auth/password-reset/complete', payload),
+}
+
 // ── Multipart helper (for ride image upload) ──────────────────
 export const apiForm = axios.create({ baseURL: BASE_URL })
 apiForm.interceptors.request.use((config) => {

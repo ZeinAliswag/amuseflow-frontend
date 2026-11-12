@@ -5,7 +5,7 @@ import {
   BarChart3, Star, Printer, FerrisWheel, BadgePercent,
   TrendingUp, Award, ListChecks, Loader2, Filter,
   CalendarDays, ChevronLeft, ChevronRight, ChevronDown, X,
-  SortAsc, SortDesc, Type, Search, FileDown, FileText,
+  SortAsc, SortDesc, Type, Search, FileDown, FileText, Download,
 } from 'lucide-react'
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
@@ -279,8 +279,8 @@ function ReportDateRangeModal({ from, to, onApply, onClose }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center">
               <CalendarDays className="w-5 h-5 text-gray-600" />
@@ -292,7 +292,7 @@ function ReportDateRangeModal({ from, to, onApply, onClose }: {
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-6 space-y-5">
           <div>
             <div className="text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-2">Quick select</div>
             <div className="grid grid-cols-2 gap-2">
@@ -320,7 +320,7 @@ function ReportDateRangeModal({ from, to, onApply, onClose }: {
           </div>
         </div>
 
-        <div className="px-5 py-4 border-t border-gray-100 flex items-center gap-3">
+        <div className="px-6 py-5 border-t border-gray-100 flex items-center gap-3">
           <button type="button" onClick={() => { const [f, t] = thisMonthRange(); setTempFrom(f); setTempTo(t) }}
             className="flex-1 py-2.5 border border-gray-300 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors">
             Reset to this month
@@ -1096,6 +1096,16 @@ export default function AdminReportsPage() {
   // browser, matching the confirm-then-toast pattern used for destructive/
   // notable actions elsewhere in the admin portal (see Users.tsx, Bookings.tsx).
   const [confirmDownload, setConfirmDownload] = useState<'pdf' | 'word' | null>(null)
+  const [exportMenuOpen, setExportMenuOpen] = useState(false)
+  const exportMenuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!exportMenuOpen) return
+    const onDown = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) setExportMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [exportMenuOpen])
 
   const doDownloadPdf = async () => {
     setConfirmDownload(null)
@@ -1203,14 +1213,28 @@ export default function AdminReportsPage() {
           <p className="text-sm text-gray-500 mt-1">Average visitor ratings by month, attraction, and attraction bundle.</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <button onClick={() => setConfirmDownload('pdf')} disabled={loadingTrend || loadingBreakdown || downloadingPdf || downloadingWord || printing}
-            className="flex items-center gap-2 px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-50">
-            {downloadingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4" />} Download PDF
-          </button>
-          <button onClick={() => setConfirmDownload('word')} disabled={loadingTrend || loadingBreakdown || downloadingPdf || downloadingWord || printing}
-            className="flex items-center gap-2 px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-50">
-            {downloadingWord ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />} Download Word
-          </button>
+          {/* One Export button → menu with PDF / Word (each still asks to confirm) */}
+          <div className="relative" ref={exportMenuRef}>
+            <button onClick={() => setExportMenuOpen(o => !o)}
+              disabled={loadingTrend || loadingBreakdown || downloadingPdf || downloadingWord || printing}
+              className="flex items-center gap-2 px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-50">
+              {(downloadingPdf || downloadingWord) ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              Export
+              <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform ${exportMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {exportMenuOpen && (
+              <div className="absolute right-0 mt-1.5 w-48 bg-white border border-gray-200 rounded-xl shadow-lg z-30 py-1">
+                <button onClick={() => { setExportMenuOpen(false); setConfirmDownload('pdf') }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 text-left">
+                  <FileDown className="w-4 h-4 text-gray-400" /> Download PDF
+                </button>
+                <button onClick={() => { setExportMenuOpen(false); setConfirmDownload('word') }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-gray-700 hover:bg-gray-50 text-left">
+                  <FileText className="w-4 h-4 text-gray-400" /> Download Word
+                </button>
+              </div>
+            )}
+          </div>
           <button onClick={handlePrintReport} disabled={loadingTrend || loadingBreakdown || downloadingPdf || downloadingWord || printing}
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors disabled:opacity-50">
             {printing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />} Print report
@@ -1515,7 +1539,7 @@ export default function AdminReportsPage() {
           admin confirms; see doDownloadPdf / doDownloadWord). */}
       {confirmDownload && (
         <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+          <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
             <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4 bg-blue-100 text-blue-600">
               {confirmDownload === 'pdf' ? <FileDown className="w-6 h-6" /> : <FileText className="w-6 h-6" />}
             </div>

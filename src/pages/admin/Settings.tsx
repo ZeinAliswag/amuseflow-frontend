@@ -15,6 +15,7 @@ function fmt12(hhmm: string) {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`
 }
 import toast from 'react-hot-toast'
+import { TimePicker } from '../../components/shared/TimePicker'
 
 // ✅ NEW — same parsing convention as Login.tsx's TermsModal (duplicated
 // here rather than shared, matching this codebase's established per-file
@@ -1391,24 +1392,12 @@ export default function AdminSettingsPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1.5">Opening time</label>
-                <input
-                  type="time"
-                  value={openingTime}
-                  onChange={e => setOpeningTime(e.target.value)}
-                  disabled={hoursSaving}
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-300 disabled:opacity-60"
-                />
+                <TimePicker value={openingTime} onChange={setOpeningTime} accent="red" />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1.5">Closing time</label>
-                <input
-                  type="time"
-                  value={closingTime}
-                  onChange={e => setClosingTime(e.target.value)}
-                  disabled={hoursSaving}
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-300 disabled:opacity-60"
-                />
+                <TimePicker value={closingTime} onChange={setClosingTime} accent="red" />
               </div>
 
             </div>
@@ -1471,7 +1460,7 @@ export default function AdminSettingsPage() {
 
       {hoursImpact && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-8">
             <h3 className="text-lg font-bold text-gray-900">Some schedules no longer fit</h3>
             <p className="text-sm text-gray-600 mt-1">
               New hours {fmt12(openingTime)} – {fmt12(closingTime)} leave{' '}

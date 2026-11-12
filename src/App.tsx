@@ -5,6 +5,7 @@ import { Spinner } from './components/shared'
 import { ErrorBoundary } from './components/shared/ErrorBoundary'
 import Login from './pages/Login'
 import NotFoundPage from './pages/NotFound'
+import ResetPasswordPage from './pages/ResetPassword'
 import AdminLayout from './components/layout/AdminLayout'
 import { VisitorLayout, AttendantLayout } from './components/layout/PortalLayouts'
 import AdminDashboardPage from './pages/admin/Dashboard'
@@ -51,6 +52,9 @@ function AppRoutes() {
           <Navigate to="/visitor" replace />
         ) : <Login />
       } />
+
+      {/* ✅ NEW — public: opened from an admin-issued reset link (works signed in or out) */}
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       {/* Admin routes */}
       <Route path="/admin" element={

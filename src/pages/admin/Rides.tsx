@@ -189,7 +189,7 @@ function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCance
 }) {
   return (
     <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+      <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${danger ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}`}>
           {danger ? <Trash2 className="w-6 h-6" /> : <CheckCircle2 className="w-6 h-6" />}
         </div>
@@ -941,8 +941,8 @@ export default function AdminRidesPage() {
           Now the modal only closes via the explicit X button or Cancel. */}
       {modalOpen && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 sticky top-0 bg-white z-10">
+          <div className="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="flex items-center justify-between px-8 py-6 border-b border-gray-100 sticky top-0 bg-white z-10">
               <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${editRide ? 'bg-blue-50' : 'bg-emerald-50'}`}>
                   {editRide ? <Pencil className="w-5 h-5 text-blue-600" /> : <Plus className="w-5 h-5 text-emerald-600" />}
@@ -961,7 +961,7 @@ export default function AdminRidesPage() {
             {/* ✅ CHANGED — noValidate so the browser's native validation
                 bubble never appears; every check now runs in handleSubmit
                 and reports via toast instead. */}
-            <form onSubmit={handleSubmit} noValidate className="p-6 space-y-5">
+            <form onSubmit={handleSubmit} noValidate className="p-8 space-y-6">
               {/* Image — clickable to zoom */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">

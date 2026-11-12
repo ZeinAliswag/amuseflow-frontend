@@ -3,14 +3,14 @@ import {
   ClipboardList, Filter, X, Clock, User, Users, Tag, FileText,
  Calendar, Ticket, Search, ChevronLeft, ChevronRight, CalendarDays, ChevronDown,
   FerrisWheel, Shield, HardHat, UserRound, ArrowDownWideNarrow, ArrowUpWideNarrow,
-  Wrench, Download
+  Wrench, 
 } from 'lucide-react'
 import type { ActivityLog, PaginationRequest } from '../../types'
 import api from '../../services/api'
 import toast from 'react-hot-toast'
-import { exportReportCsv, exportReportExcel } from '../../components/shared/exportReport'
+import { exportReportExcel, exportReportPdf } from '../../components/shared/exportReport'
 import type { ReportColumn } from '../../components/shared/exportReport'
-import { ExportModal } from '../../components/shared/ExportModal'
+import { ExportModal, ExportMenu } from '../../components/shared/ExportModal'
 import type { ExportFormat } from '../../components/shared/ExportModal'
 import { useAuth } from '../../hooks/useAuth'
 
@@ -410,8 +410,8 @@ function DateRangeModal({ from, to, onApply, onClose }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0">
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center">
               <CalendarDays className="w-5 h-5 text-gray-600" />
@@ -423,7 +423,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
+        <div className="p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
           <div>
             <div className="text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-2">Quick select</div>
             <div className="grid grid-cols-2 gap-2">
@@ -451,7 +451,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
           </div>
         </div>
 
-        <div className="px-5 py-4 border-t border-gray-100 flex items-center gap-3 flex-shrink-0">
+        <div className="px-6 py-5 border-t border-gray-100 flex items-center gap-3 flex-shrink-0">
           <button type="button" onClick={() => { setTempFrom(''); setTempTo('') }}
             className="flex-1 py-2.5 border border-gray-300 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors">
             Clear
@@ -492,8 +492,8 @@ function LogModal({ log, onClose }: { log: ActivityLog; onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="flex items-center gap-2.5">
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${c.bg} ${c.border}`}>
               <ModuleIcon m={log.module} size="lg" />
@@ -507,7 +507,7 @@ function LogModal({ log, onClose }: { log: ActivityLog; onClose: () => void }) {
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-5 space-y-3">
+        <div className="p-6 space-y-4">
           <div className={`flex items-center gap-2 p-3 rounded-xl border ${c.bg} ${c.border}`}>
             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${c.bg} ${c.text} ${c.border}`}>
               <ModuleIcon m={log.module} /> {moduleLabel(log.module)}
@@ -544,7 +544,7 @@ function LogModal({ log, onClose }: { log: ActivityLog; onClose: () => void }) {
             </div>
           </div>
         </div>
-        <div className="px-5 py-3 border-t border-gray-100 flex justify-end">
+        <div className="px-6 py-4 border-t border-gray-100 flex justify-end">
           <button onClick={onClose} className="px-4 py-2 bg-gray-900 text-white rounded-xl text-[12px] font-medium hover:bg-gray-700 transition-colors">
             Close
           </button>
@@ -607,6 +607,7 @@ export default function AdminLogsPage() {
   const [viewLog, setViewLog]       = useState<ActivityLog | null>(null)
   const [search, setSearch]         = useState('')
   const [exporting, setExporting]   = useState(false)
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('pdf')
   const [exportOpen, setExportOpen] = useState(false)
   const { user: me } = useAuth()
 
@@ -730,18 +731,18 @@ export default function AdminLogsPage() {
       if (list.length === 0) { setExportOpen(false); toast.error('No activity logs match the current filters.'); return }
 
       const columns: ReportColumn<ActivityLog>[] = [
-        { header: 'Log ID', width: 9, align: 'center', value: l => l.id },
+        { header: 'Log ID', width: 9, value: l => l.id },
         { header: 'Timestamp', width: 22, value: l => new Date(l.createdAt).toLocaleString('en-PH') },
-        { header: 'Module', width: 14, align: 'center', value: l => moduleLabel(l.module) },
+        { header: 'Module', breakdown: true, width: 14, value: l => moduleLabel(l.module) },
         { header: 'Action', width: 26, value: l => l.action },
-        { header: 'Role', width: 16, align: 'center', value: l => l.role ?? '' },
+        { header: 'Role', breakdown: true, width: 16, value: l => l.role ?? '' },
         { header: 'Performed By', width: 24, value: l => l.userName ?? 'System' },
         { header: 'Details', width: 70, value: l => l.details ? maskBookingCodesInText(l.details) : '' },
       ]
       const meta = { title: 'Activity Logs Report', filters: exportFiltersSummary, preparedBy: me?.fullName ?? 'Admin' }
       const base = `amuseflow-activity-logs-${toISO(new Date())}`
       if (format === 'xlsx') await exportReportExcel(base, list, columns, meta)
-      else exportReportCsv(base, list, columns, meta)
+      else if (format === 'pdf') await exportReportPdf(base, list, columns, meta)
       setExportOpen(false)
       toast.success(`Exported ${list.length} log entr${list.length === 1 ? 'y' : 'ies'} — downloaded successfully.`)
     } catch { toast.error('Failed to export activity logs.') }
@@ -796,11 +797,8 @@ export default function AdminLogsPage() {
         />
 
         {/* Export — confirm modal first (format choice + summary) */}
-        <button type="button" onClick={() => setExportOpen(true)} disabled={exporting}
-          className="ml-auto flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
-          <Download className="w-3.5 h-3.5 text-gray-400" />
-          Export
-        </button>
+        <ExportMenu disabled={exporting} onSelect={f => { setExportFormat(f); setExportOpen(true) }}
+          className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors" />
       </div>
 
       {/* Feed */}
@@ -933,6 +931,7 @@ export default function AdminLogsPage() {
 
       <ExportModal
         open={exportOpen}
+        format={exportFormat}
         entityLabel="activity logs"
         filtersSummary={exportFiltersSummary}
         fileBase={`amuseflow-activity-logs-${toISO(new Date())}`}

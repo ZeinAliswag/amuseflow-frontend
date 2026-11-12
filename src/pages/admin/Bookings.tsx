@@ -3,14 +3,14 @@ import {
   CheckCircle2, XCircle, Ticket,
   Calendar, Clock, ChevronLeft, ChevronRight,
   Search, Loader2, X, ChevronDown, CalendarDays, Phone,
-  FerrisWheel, AlarmClock, BadgePercent, Download, CheckSquare, Square
+  FerrisWheel, AlarmClock, BadgePercent, CheckSquare, Square
 } from 'lucide-react'
 import type { Booking, BookingPromoItem, PaginationRequest } from '../../types'
 import api from '../../services/api'
 import toast from 'react-hot-toast'
-import { exportReportCsv, exportReportExcel } from '../../components/shared/exportReport'
+import { exportReportExcel, exportReportPdf } from '../../components/shared/exportReport'
 import type { ReportColumn } from '../../components/shared/exportReport'
-import { ExportModal } from '../../components/shared/ExportModal'
+import { ExportModal, ExportMenu } from '../../components/shared/ExportModal'
 import type { ExportFormat } from '../../components/shared/ExportModal'
 import { useAuth } from '../../hooks/useAuth'
 
@@ -135,8 +135,8 @@ function BookingRidesModal({ name, promoDate, rides, onClose }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[60] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="min-w-0">
             <div className="font-bold text-gray-900 text-sm truncate">{name}</div>
             <div className="text-xs text-gray-400">
@@ -148,7 +148,7 @@ function BookingRidesModal({ name, promoDate, rides, onClose }: {
           </button>
         </div>
 
-        <div className="overflow-y-auto flex-1 p-4 space-y-3">
+        <div className="overflow-y-auto flex-1 p-6 space-y-4">
           {pageRides.map(r => (
             <div key={r.rideId} className="bg-gray-50 rounded-xl p-3.5 border border-gray-100">
               <div className="font-semibold text-gray-900 text-sm mb-2">{r.rideName}</div>
@@ -167,7 +167,7 @@ function BookingRidesModal({ name, promoDate, rides, onClose }: {
           ))}
         </div>
 
-        <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between gap-3">
+        <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between gap-3">
           {rides.length > RIDES_MODAL_PAGE_SIZE ? (
             <div className="flex items-center gap-2">
               <span className="text-xs text-gray-500">Page {page} of {totalPages}</span>
@@ -490,8 +490,8 @@ function DateRangeModal({ from, to, onApply, onClose }: {
 
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0">
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center">
               <CalendarDays className="w-5 h-5 text-gray-600" />
@@ -503,7 +503,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
+        <div className="p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
           <div>
             <div className="text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-2">Quick select</div>
             <div className="grid grid-cols-2 gap-2">
@@ -531,7 +531,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
           </div>
         </div>
 
-        <div className="px-5 py-4 border-t border-gray-100 flex items-center gap-3 flex-shrink-0">
+        <div className="px-6 py-5 border-t border-gray-100 flex items-center gap-3 flex-shrink-0">
           <button type="button" onClick={() => { setTempFrom(''); setTempTo('') }}
             className="flex-1 py-2.5 border border-gray-300 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors">
             Clear
@@ -572,7 +572,7 @@ function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCance
 }) {
   return (
     <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+      <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${danger ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'}`}>
           {danger ? <XCircle className="w-6 h-6" /> : <CheckCircle2 className="w-6 h-6" />}
         </div>
@@ -613,6 +613,7 @@ export default function AdminBookingsPage() {
   const [loading, setLoading]           = useState(true)
   const [search, setSearch]             = useState('')
   const [exporting, setExporting]       = useState(false)
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('pdf')
   const [exportOpen, setExportOpen]     = useState(false)
   const { user } = useAuth()
 
@@ -782,7 +783,7 @@ export default function AdminBookingsPage() {
   // ✅ NEW — CSV export. Re-fetches with the current filters (not just the
   // loaded page) at a large page size so the export reflects "everything
   // matching these filters," not just the 15/25/50 rows currently on
-  // screen, then hands the rows to the shared exportToCsv helper.
+  // screen, then hands the rows to the shared exportReport helpers.
   const exportFiltersSummary = [
     statusFilter && `Status: ${statusFilter}`,
     payFilter && `Payment: ${payFilter}`,
@@ -822,22 +823,22 @@ export default function AdminBookingsPage() {
 
       const rowNo = new Map(rows.map((r, i) => [r, i + 1]))
       const columns: ReportColumn<Booking>[] = [
-        { header: 'No.', width: 8, align: 'center', value: r => rowNo.get(r) },
+        { header: 'No.', width: 8, value: r => rowNo.get(r) },
         { header: 'Booking Code', width: 24, value: r => r.bookingCode },
         { header: 'Visitor', width: 24, value: r => r.visitorName },
         { header: 'Username', width: 20, value: r => r.visitorUsername },
         { header: 'Contact Number', width: 16, value: r => r.visitorContactNumber },
         { header: 'Attraction / Bundle', width: 28, value: r => r.promoId ? r.promoName : r.rideName },
-        { header: 'Schedule Date', width: 16, align: 'center', value: r => r.promoId ? r.includedRides?.[0]?.scheduleDate : r.scheduleDate },
-        { header: 'Price', width: 14, align: 'right', numFmt: '"₱"#,##0.00',
-          value: r => Number(r.promoId ? r.paymentAmount : r.ridePrice) || 0 },
-        { header: 'Status', width: 14, align: 'center', value: r => r.status },
-        { header: 'Payment Status', width: 16, align: 'center', value: r => r.paymentStatus },
+        { header: 'Schedule Date', width: 16, value: r => r.promoId ? r.includedRides?.[0]?.scheduleDate : r.scheduleDate },
+        { header: 'Price', width: 14, numFmt: '"₱"#,##0.00',
+          total: true, value: r => Number(r.promoId ? r.paymentAmount : r.ridePrice) || 0 },
+        { header: 'Status', breakdown: true, width: 14, value: r => r.status },
+        { header: 'Payment Status', breakdown: true, width: 16, value: r => r.paymentStatus },
       ]
       const meta = { title: 'Bookings Report', filters: exportFiltersSummary, preparedBy: user?.fullName ?? 'Admin' }
       const base = `amuseflow-bookings-${toISO(new Date())}`
       if (format === 'xlsx') await exportReportExcel(base, rows, columns, meta)
-      else exportReportCsv(base, rows, columns, meta)
+      else if (format === 'pdf') await exportReportPdf(base, rows, columns, meta)
       setExportOpen(false)
       toast.success(`Exported ${rows.length} booking${rows.length === 1 ? '' : 's'} — downloaded successfully.`)
     } catch (e: any) { toast.error(getErrorMessage(e, 'Failed to export bookings.')) }
@@ -900,11 +901,8 @@ export default function AdminBookingsPage() {
 
           {/* Export — opens a confirm modal (format choice + summary) first;
               the actual fetch-all-pages + download runs only on confirm. */}
-          <button type="button" onClick={() => setExportOpen(true)} disabled={exporting}
-            className="ml-auto flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-60 transition-colors">
-            <Download className="w-3.5 h-3.5" />
-            Export
-          </button>
+          <ExportMenu disabled={exporting} onSelect={f => { setExportFormat(f); setExportOpen(true) }}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-60 transition-colors" />
         </div>
 
         {/* ✅ NEW — bulk action toolbar, only shown once at least one Pending
@@ -1127,6 +1125,7 @@ export default function AdminBookingsPage() {
 
       <ExportModal
         open={exportOpen}
+        format={exportFormat}
         entityLabel="bookings"
         filtersSummary={exportFiltersSummary}
         fileBase={`amuseflow-bookings-${toISO(new Date())}`}

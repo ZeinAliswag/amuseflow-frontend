@@ -99,8 +99,8 @@ function PromoRidesModal({ promo, onClose }: { promo: RidePromo; onClose: () => 
 
   return (
     <div className="fixed inset-0 bg-black/40 z-[60] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="min-w-0">
             <div className="font-bold text-gray-900 text-sm truncate">{promo.name}</div>
             <div className="text-xs text-gray-400">{promo.rides.length} attractions included · {promo.promoDate.slice(0, 10)}</div>
@@ -110,7 +110,7 @@ function PromoRidesModal({ promo, onClose }: { promo: RidePromo; onClose: () => 
           </button>
         </div>
 
-        <div className="overflow-y-auto flex-1 p-4 space-y-3">
+        <div className="overflow-y-auto flex-1 p-6 space-y-4">
           {pageRides.map(r => {
             const full = r.availableSlots <= 0 || r.scheduleStatus === 'Cancelled'
             return (
@@ -135,7 +135,7 @@ function PromoRidesModal({ promo, onClose }: { promo: RidePromo; onClose: () => 
           })}
         </div>
 
-        <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between gap-3">
+        <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between gap-3">
           {promo.rides.length > RIDES_MODAL_PAGE_SIZE ? (
             <div className="flex items-center gap-2">
               <span className="text-xs text-gray-500">Page {page} of {totalPages}</span>
@@ -645,7 +645,8 @@ function GuestBookingModal({
       else if ((minAgeYears != null && age < minAgeYears) || (maxAgeYears != null && age > maxAgeYears)) fails.push(ageRangeLabel)
     }
     if (hasWeightRestriction) {
-      const w = parseInt(row.weight)
+      // ✅ standard rounding: 44.9 kg counts as 45 kg (backend applies the same rule)
+      const w = Math.round(parseFloat(row.weight))
       if (!row.weight || isNaN(w)) fails.push(weightRangeLabel)
       else if ((minWeightKg != null && w < minWeightKg) || (maxWeightKg != null && w > maxWeightKg)) fails.push(weightRangeLabel)
     }
@@ -659,7 +660,7 @@ function GuestBookingModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl max-h-[85vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-lg w-full shadow-2xl max-h-[85vh] overflow-y-auto">
         <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4 bg-emerald-100 text-emerald-600">
           <CheckCircle2 className="w-6 h-6" />
         </div>
@@ -744,7 +745,7 @@ function GuestBookingModal({
               guestName: guest.name.trim(),
               ageYears: calcAge(birthDateISO(guest)) ?? undefined,
               heightCm: guest.height ? parseInt(guest.height) : undefined,
-              weightKg: guest.weight ? parseInt(guest.weight) : undefined,
+              weightKg: guest.weight ? Math.round(parseFloat(guest.weight)) : undefined,
             }])}
             disabled={loading || !canSubmit}
             className="flex-1 py-2.5 rounded-xl text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-60 transition-colors bg-emerald-600 hover:bg-emerald-700 text-white">
@@ -815,7 +816,8 @@ function PromoGuestBookingModal({
       else if ((minAgeYears != null && age < minAgeYears) || (maxAgeYears != null && age > maxAgeYears)) fails.push(ageRangeLabel)
     }
     if (hasWeightRestriction) {
-      const w = parseInt(row.weight)
+      // ✅ standard rounding: 44.9 kg counts as 45 kg (backend applies the same rule)
+      const w = Math.round(parseFloat(row.weight))
       if (!row.weight || isNaN(w)) fails.push(weightRangeLabel)
       else if ((minWeightKg != null && w < minWeightKg) || (maxWeightKg != null && w > maxWeightKg)) fails.push(weightRangeLabel)
     }
@@ -829,7 +831,7 @@ function PromoGuestBookingModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl max-h-[85vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-lg w-full shadow-2xl max-h-[85vh] overflow-y-auto">
         <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4 bg-pink-100 text-pink-600">
           <PackageCheck className="w-6 h-6" />
         </div>
@@ -907,7 +909,7 @@ function PromoGuestBookingModal({
               guestName: guest.name.trim(),
               ageYears: calcAge(birthDateISO(guest)) ?? undefined,
               heightCm: guest.height ? parseInt(guest.height) : undefined,
-              weightKg: guest.weight ? parseInt(guest.weight) : undefined,
+              weightKg: guest.weight ? Math.round(parseFloat(guest.weight)) : undefined,
             }])}
             disabled={loading || !canSubmit}
             className="flex-1 py-2.5 rounded-xl text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-60 transition-colors bg-pink-600 hover:bg-pink-700 text-white">
@@ -1045,6 +1047,7 @@ export function VisitorDashboard() {
     minWeightKg?:number; maxWeightKg?:number
   }|null>(null)
   const [bookingLoading, setBookingLoading] = useState(false)
+  const bookingInFlight = useRef(false)
 
   useEffect(() => { fetchRides() }, [rideParams])
   // ✅ NEW — pressing a pagination Prev/Next button used to leave the
@@ -1107,7 +1110,8 @@ export function VisitorDashboard() {
   // PromoGuestBookingModal and posts it alongside promoId, instead of a
   // bare { promoId }.
   const doBookPromo = async (guests: { guestName:string; ageYears?:number; heightCm?:number; weightKg?:number }[]) => {
-    if (!promoBookTarget) return
+    if (!promoBookTarget || bookingInFlight.current) return
+    bookingInFlight.current = true
     setPromoBookingLoading(true)
     try {
       await bookingApi.bookPromo({ promoId: promoBookTarget.id, guests })
@@ -1119,7 +1123,7 @@ export function VisitorDashboard() {
     } catch (e: any) {
       setPromoBookTarget(null)
       toast.error(getErrorMessage(e, 'Bundle booking failed.'))
-    } finally { setPromoBookingLoading(false) }
+    } finally { bookingInFlight.current = false; setPromoBookingLoading(false) }
   }
 
   const fetchRides = async () => {
@@ -1178,7 +1182,10 @@ export function VisitorDashboard() {
   // GuestBookingModal and posts it alongside the scheduleId, instead of a
   // bare { scheduleId }.
   const doBook = async (guests: { guestName:string; ageYears?:number; heightCm?:number }[]) => {
-    if (!bookTarget) return
+    if (!bookTarget || bookingInFlight.current) return
+    // ✅ synchronous guard — a fast double click can fire twice before React
+    // re-renders the disabled button, so the state flag alone isn't enough.
+    bookingInFlight.current = true
     setBookingLoading(true)
     try {
       await api.post('/api/booking', { scheduleId: bookTarget.scheduleId, guests })
@@ -1189,7 +1196,7 @@ export function VisitorDashboard() {
       fetchRides()
     } catch (e: any) {
       toast.error(getErrorMessage(e, 'Booking failed.'))
-    } finally { setBookingLoading(false) }
+    } finally { bookingInFlight.current = false; setBookingLoading(false) }
   }
 
   const now = new Date()

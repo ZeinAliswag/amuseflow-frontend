@@ -172,8 +172,8 @@ function TermsModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0">
+      <div className="bg-white rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center">
               <FileText className="w-5 h-5 text-rose-600" />
@@ -191,7 +191,7 @@ function TermsModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
+        <div className="p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
           {loading ? (
             <div className="flex items-center justify-center py-10">
               <Spinner />
@@ -221,7 +221,7 @@ function TermsModal({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
-        <div className="px-5 py-4 border-t border-gray-100 flex justify-end flex-shrink-0">
+        <div className="px-6 py-5 border-t border-gray-100 flex justify-end flex-shrink-0">
           <button onClick={onClose}
             className="px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-gray-800 hover:bg-gray-900 transition-colors">
             Close
@@ -324,8 +324,8 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center">
               {step === 'done' ? <ShieldCheck className="w-5 h-5 text-emerald-600" /> : <KeyRound className="w-5 h-5 text-rose-600" />}
@@ -345,7 +345,7 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
-        <div className="p-5">
+        <div className="p-6">
           {step === 'verify' && (
             <div className="space-y-4">
               <p className="text-xs text-gray-500 leading-relaxed">
