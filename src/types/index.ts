@@ -284,6 +284,16 @@ export interface Booking {
   bookedAt: string
   notes?: string
 
+  // ✅ NEW — GCash proof-of-payment. paymentMethod is 'OnSite' (cash at the
+  // gate) or 'GCash'; paymentProofStatus tracks the uploaded receipt:
+  // 'ForVerification' | 'Verified' | 'Rejected' | 'Superseded' (null on-site).
+  paymentMethod?: string
+  paymentReference?: string
+  paymentProofPath?: string
+  paymentProofStatus?: string | null
+  paymentRejectReason?: string
+  paymentSubmittedAt?: string
+
   // ✅ NEW — false until the admin views/clicks this booking (or its latest
   // status/payment change) in the Admin Bookings list.
   isRead: boolean

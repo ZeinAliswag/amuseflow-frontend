@@ -149,6 +149,32 @@ export const bookingApi = {
   // defaults to one guest named after the visitor (handled server-side).
   bookPromo: (payload: { promoId: number; guests?: { guestName: string; ageYears?: number; heightCm?: number; weightKg?: number }[] }) =>
     api.post('/api/booking/promo', payload),
+
+  // ✅ NEW — GCash proof-of-payment
+  getPaymentInfo: () => api.get('/api/booking/payment-info'),
+
+  submitPaymentProof: (bookingId: number, reference: string, file: File) => {
+    const fd = new FormData()
+    fd.append('reference', reference)
+    fd.append('file', file)
+    return api.post(`/api/booking/${bookingId}/payment-proof`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+
+  verifyPayment: (bookingId: number) => api.put(`/api/booking/${bookingId}/payment/verify`),
+
+  rejectPayment: (bookingId: number, reason: string) =>
+    api.put(`/api/booking/${bookingId}/payment/reject`, { reason }),
+}
+
+// ── Waitlist ("Notify me" for rides with no open schedule) ─────
+export const waitlistApi = {
+  status: (rideId: number) => api.get(`/api/waitlist/ride/${rideId}`),
+  subscribe: (rideId: number) => api.post(`/api/waitlist/ride/${rideId}`),
+  unsubscribe: (rideId: number) => api.delete(`/api/waitlist/ride/${rideId}`),
+  mine: () => api.get('/api/waitlist/mine'),
+  count: (rideId: number) => api.get(`/api/waitlist/ride/${rideId}/count`),
 }
 
 // ── Reviews (OPTIONAL rating/comment on a completed + paid booking) ──
@@ -261,4 +287,8 @@ export const reportApi = {
 
   getRatingBreakdown: (params: { fromDate?: string; toDate?: string }) =>
     api.get('/api/reports/ratings/breakdown', { params }),
+
+  // ✅ NEW — visitor comments (with star rating) for the picked scope/range
+  getRatingComments: (params: { scope: 'Ride' | 'Promo' | 'All'; id?: number; fromDate?: string; toDate?: string; page?: number; pageSize?: number }) =>
+    api.get('/api/reports/ratings/comments', { params }),
 }

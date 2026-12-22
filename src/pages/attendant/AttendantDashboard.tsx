@@ -4,11 +4,13 @@ import {
   Wallet, Loader2, Ticket, ChevronRight, ChevronLeft, ChevronDown, Sparkles, ClipboardCheck,
 TrendingUp, X, ZoomIn, AlarmClock,
   FerrisWheel, Tag, CalendarDays, Ruler, Cake, Weight,
-  Baby, Backpack, Briefcase
+  Baby, Backpack, Briefcase,
+  ScanLine,
 } from 'lucide-react'
 import type { Schedule, Booking, PagedResponse, PaginationRequest, RideValidationSettings } from '../../types'
 import api, { settingsApi } from '../../services/api'
 import {Badge } from '../../components/shared'
+import { QrScannerModal } from '../../components/shared/BookingQr'
 import { useAuth } from '../../hooks/useAuth'
 import toast from 'react-hot-toast'
 
@@ -693,6 +695,7 @@ export function AttendantDashboard() {
   const [code, setCode]             = useState('')
   const [verifiedBooking, setVerifiedBooking] = useState<Booking | null>(null)
   const [verifying, setVerifying]   = useState(false)
+  const [scannerOpen, setScannerOpen] = useState(false)  // ✅ NEW — camera QR scanner
   const [collectingPayment, setCollectingPayment] = useState(false)
 
   // roster (attendee list) for a schedule
@@ -764,12 +767,13 @@ export function AttendantDashboard() {
   }
 
   // ── Verify booking code — correct endpoint is /api/booking/code/{code} ──
-  const handleVerify = async () => {
-    if (!code.trim()) { toast.error('Enter a booking code.'); return }
+  const handleVerify = async (override?: string) => {
+    const toVerify = (override ?? code).trim()
+    if (!toVerify) { toast.error('Enter a booking code.'); return }
     setVerifying(true)
     setVerifiedBooking(null)
     try {
-      const res = await api.get<{ data: Booking }>(`/api/booking/code/${code.trim()}`)
+      const res = await api.get<{ data: Booking }>(`/api/booking/code/${encodeURIComponent(toVerify)}`)
       setVerifiedBooking(res.data.data)
     } catch (e: any) {
       toast.error(getErrorMessage(e, 'Booking not found.'))
@@ -1044,7 +1048,7 @@ export function AttendantDashboard() {
             </div>
             <div>
               <div className="text-sm font-bold text-gray-900">Verify booking code</div>
-              <div className="text-xs text-gray-400">Enter a visitor's booking code</div>
+              <div className="text-xs text-gray-400">Scan a visitor's booking QR or type their code</div>
             </div>
           </div>
 
@@ -1061,13 +1065,25 @@ export function AttendantDashboard() {
                     focus:outline-none focus:ring-2 focus:ring-amber-300 transition-all"
                 />
               </div>
-              <button onClick={handleVerify} disabled={verifying}
+              {/* ✅ NEW — scan the visitor's booking QR with the device camera */}
+              <button type="button" onClick={() => setScannerOpen(true)} disabled={verifying} title="Scan QR code" aria-label="Scan QR code"
+                className="flex items-center justify-center px-3 py-2.5 border border-amber-300 text-amber-700 bg-amber-50 hover:bg-amber-100 rounded-xl transition-all disabled:opacity-60">
+                <ScanLine className="w-5 h-5" />
+              </button>
+              <button onClick={() => handleVerify()} disabled={verifying}
                 className="flex items-center gap-2 px-4 py-2.5 bg-amber-600 hover:bg-amber-700
                   text-white rounded-xl text-sm font-semibold transition-all disabled:opacity-60 shadow-sm">
                 {verifying ? <Loader2 className="w-4 h-4 animate-spin" /> : <Scan className="w-4 h-4" />}
                 Verify
               </button>
             </div>
+
+            {scannerOpen && (
+              <QrScannerModal
+                onClose={() => setScannerOpen(false)}
+                onResult={c => { setScannerOpen(false); setCode(c); handleVerify(c) }}
+              />
+            )}
 
             {verifiedBooking ? (
               <div className={`border rounded-2xl p-4 transition-all ${
@@ -1159,7 +1175,12 @@ export function AttendantDashboard() {
                       <p className="text-gray-500 mb-0.5">Payment</p>
                       <p className={`font-semibold ${verifiedBooking.paymentStatus === 'Paid' ? 'text-green-700' : 'text-amber-700'}`}>
                         {verifiedBooking.paymentStatus}
+                        {verifiedBooking.paymentStatus === 'Paid' && verifiedBooking.paymentMethod === 'GCash' ? ' · GCash' : ''}
                       </p>
+                      {/* ✅ NEW — a GCash receipt still waiting on the admin: attendant can still take cash at the gate */}
+                      {verifiedBooking.paymentStatus !== 'Paid' && verifiedBooking.paymentProofStatus === 'ForVerification' && (
+                        <p className="text-[10px] text-blue-700 mt-0.5 leading-snug">GCash receipt awaiting admin verification — or collect cash below.</p>
+                      )}
                     </div>
                   </div>
                 )}

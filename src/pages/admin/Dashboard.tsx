@@ -579,6 +579,14 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Row 2 — Mini stats */}
+      {/* ✅ NEW — these five cards are scoped to the month picked above, which
+          used to be invisible here: an admin saw "0 Pending" next to a
+          "2 pending total" widget and read it as a contradiction. The heading
+          now names the month and says what the cards cover. */}
+      <div className="flex items-center justify-between flex-wrap gap-1 -mb-1">
+        <div className="text-sm font-semibold text-gray-700">Status breakdown — {monthLabel}</div>
+        <div className="text-[11px] text-gray-400">Bookings scheduled in {monthLabel} only. Pending approvals below cover all dates.</div>
+      </div>
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <MiniCard label="Pending"   value={monthlyPending}   icon={<Clock className="w-4 h-4" />}        color="amber"  />
         <MiniCard label="Approved"  value={monthlyApproved}  icon={<CheckCircle2 className="w-4 h-4" />} color="green"  />
@@ -636,7 +644,7 @@ export default function AdminDashboardPage() {
           {stats && stats.pendingBookings > 0 && (
             <span className="flex items-center gap-1.5 px-3 py-1 bg-amber-100 text-amber-700 text-xs font-bold rounded-full animate-pulse">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-              {stats.pendingBookings} pending total
+              {stats.pendingBookings} pending in total · all dates
             </span>
           )}
         </div>

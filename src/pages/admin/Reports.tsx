@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import type { ReactNode } from 'react'
 import {
   BarChart3, Star, Printer, FerrisWheel, BadgePercent,
-  TrendingUp, Award, ListChecks, Loader2, Filter,
+  TrendingUp, Award, ListChecks, Loader2, Filter, MessageSquareText,
   CalendarDays, ChevronLeft, ChevronRight, ChevronDown, X,
   SortAsc, SortDesc, Type, Search, FileDown, FileText, Download,
 } from 'lucide-react'
@@ -912,6 +912,30 @@ export default function AdminReportsPage() {
 
   useEffect(() => { fetchTrend() }, [scope, entityId, fromDate, toDate])
   useEffect(() => { fetchBreakdown() }, [fromDate, toDate])
+
+  // ✅ NEW — "Visitor comments": the written comments left with star ratings,
+  // for the same scope / attraction / date range as the chart above.
+  type RatingComment = { id: number; rating: number; comment: string; createdAt: string; visitorName: string; targetName: string; targetType: string }
+  const COMMENTS_PAGE_SIZE = 5
+  const [comments, setComments] = useState<RatingComment[]>([])
+  const [commentsPage, setCommentsPage] = useState(1)
+  const [commentsTotal, setCommentsTotal] = useState(0)
+  const [loadingComments, setLoadingComments] = useState(true)
+  const commentsRequestId = useRef(0)
+
+  useEffect(() => { setCommentsPage(1) }, [scope, entityId, fromDate, toDate])
+  useEffect(() => {
+    const requestId = ++commentsRequestId.current
+    setLoadingComments(true)
+    reportApi.getRatingComments({ scope, id: entityId, fromDate, toDate, page: commentsPage, pageSize: COMMENTS_PAGE_SIZE })
+      .then(res => {
+        if (requestId !== commentsRequestId.current) return
+        setComments(res.data?.data ?? [])
+        setCommentsTotal(res.data?.pagination?.totalCount ?? 0)
+      })
+      .catch(() => { if (requestId === commentsRequestId.current) { setComments([]); setCommentsTotal(0) } })
+      .finally(() => { if (requestId === commentsRequestId.current) setLoadingComments(false) })
+  }, [scope, entityId, fromDate, toDate, commentsPage])
   // Any filter/sort change invalidates the current page.
   useEffect(() => { setPage(1) }, [scope, entityId, fromDate, toDate, sortBy, sortDir, pageSize])
 
@@ -1406,6 +1430,60 @@ export default function AdminReportsPage() {
               totalCount={totalCount}
               pageSize={pageSize}
               onPage={setPage}
+            />
+          </>
+        )}
+      </Card>
+
+      {/* ✅ NEW — Visitor comments: the written feedback behind the ratings */}
+      <Card className="!mb-0">
+        <div className="flex items-center gap-3 px-4 sm:px-5 py-4 border-b border-gray-100">
+          <div className="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
+            <MessageSquareText className="w-5 h-5 text-amber-500" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-gray-900">Visitor comments</div>
+            <div className="text-xs text-gray-400 truncate">
+              Comments left with star ratings, {periodLabel} · {commentsTotal} comment{commentsTotal === 1 ? '' : 's'}
+            </div>
+          </div>
+        </div>
+
+        {loadingComments ? (
+          <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-400">
+            <Loader2 className="w-4 h-4 animate-spin" /> Loading comments…
+          </div>
+        ) : comments.length === 0 ? (
+          <div className="py-10 text-center text-sm text-gray-400">No comments for this selection yet.</div>
+        ) : (
+          <>
+            <div className="divide-y divide-gray-50">
+              {comments.map(c => (
+                <div key={c.id} className="px-4 sm:px-5 py-4">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex">
+                        {[1, 2, 3, 4, 5].map(n => (
+                          <Star key={n} className={`w-3.5 h-3.5 ${n <= c.rating ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}`} />
+                        ))}
+                      </div>
+                      <span className="text-xs font-semibold text-gray-800 truncate">{c.targetName}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500">{c.targetType}</span>
+                    </div>
+                    <div className="text-[11px] text-gray-400">
+                      {c.visitorName} · {new Date(c.createdAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </div>
+                  </div>
+                  <p className="text-sm text-gray-600 mt-1.5 whitespace-pre-line break-words">“{c.comment}”</p>
+                </div>
+              ))}
+            </div>
+            <Pagination
+              page={commentsPage}
+              totalPages={Math.max(1, Math.ceil(commentsTotal / COMMENTS_PAGE_SIZE))}
+              totalCount={commentsTotal}
+              pageSize={COMMENTS_PAGE_SIZE}
+              onPage={setCommentsPage}
             />
           </>
         )}

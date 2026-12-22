@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -282,8 +283,8 @@ export function Modal({ open = true, onClose, title, children, size = 'md' }: {
 }) {
   if (!open) return null
   const widths = { sm: 'max-w-lg', md: 'max-w-2xl', lg: 'max-w-4xl' }
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className={`relative bg-white rounded-2xl shadow-xl w-full ${widths[size]} max-h-[90vh] overflow-y-auto`}>
         <div className="flex items-center justify-between px-7 py-5 border-b border-gray-100">
@@ -297,7 +298,7 @@ export function Modal({ open = true, onClose, title, children, size = 'md' }: {
         <div className="p-7 sm:p-8">{children}</div>
       </div>
     </div>
-  )
+  , document.body)
 }
 
 // ── Table ─────────────────────────────────────────────────────

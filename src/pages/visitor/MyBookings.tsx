@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom'
+import { GcashPayModal, ProofImage, bookingAmount } from '../../components/shared/GcashPayment'
 import { useEffect, useState, useRef } from 'react'
 import type { ReactNode } from 'react'
 import {
@@ -8,6 +10,7 @@ import {
 } from 'lucide-react'
 import type { Booking, BookingPromoItem } from '../../types'
 import api, { reviewApi } from '../../services/api'
+import { BookingPass } from '../../components/shared/BookingQr'
 import toast from 'react-hot-toast'
 
 // ── This page is the dedicated "My Bookings" destination reachable from the
@@ -132,8 +135,8 @@ function StarRatingDisplay({ rating, size = 'w-3.5 h-3.5' }: { rating: number; s
 }
 
 function ImageZoom({ src, onClose }: { src: string; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 bg-black/80 z-[80] flex items-center justify-center p-4" onClick={onClose}>
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/80 z-[80] flex items-center justify-center p-4" onClick={onClose}>
       <div className="relative max-w-2xl max-h-[80vh]">
         <button onClick={onClose} className="absolute -top-3 -right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-lg z-10">
           <X className="w-4 h-4 text-gray-700" />
@@ -141,7 +144,7 @@ function ImageZoom({ src, onClose }: { src: string; onClose: () => void }) {
         <img src={src} alt="Attraction" className="max-w-full max-h-[80vh] object-contain rounded-xl shadow-2xl" onClick={e => e.stopPropagation()} />
       </div>
     </div>
-  )
+  , document.body)
 }
 
 function BookingRowSkeleton() {
@@ -167,8 +170,8 @@ function BookingRidesModal({ name, promoDate, rides, onClose }: {
   const totalPages = Math.max(1, Math.ceil(rides.length / RIDES_MODAL_PAGE_SIZE))
   const pageRides = rides.slice((page - 1) * RIDES_MODAL_PAGE_SIZE, page * RIDES_MODAL_PAGE_SIZE)
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-[60] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-[60] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="min-w-0">
@@ -223,15 +226,15 @@ function BookingRidesModal({ name, promoDate, rides, onClose }: {
         </div>
       </div>
     </div>
-  )
+  , document.body)
 }
 
 function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCancel, loading }: {
   title: string; message: string; confirmLabel: string; danger?: boolean
   onConfirm: () => void; onCancel: () => void; loading?: boolean
 }) {
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[70] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${danger ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'}`}>
           {danger ? <XCircle className="w-6 h-6" /> : <CheckCircle2 className="w-6 h-6" />}
@@ -252,7 +255,7 @@ function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCance
         </div>
       </div>
     </div>
-  )
+  , document.body)
 }
 
 function ReviewModal({ rideName, onSubmit, onCancel, loading }: {
@@ -265,18 +268,18 @@ function ReviewModal({ rideName, onSubmit, onCancel, loading }: {
   const [hoverRating, setHoverRating] = useState(0)
   const [comment, setComment] = useState('')
 
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[70] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4 bg-amber-100 text-amber-600">
           <Star className="w-6 h-6" />
         </div>
         <div className="text-[15px] font-bold text-gray-900 mb-1">Rate "{rideName}"</div>
         <div className="text-[12px] text-gray-500 mb-4">
-          Totally optional — leave a rating and/or a quick comment, or just close this.
+          Tap the stars to rate your experience — then add a comment if you'd like. You can also just close this.
         </div>
 
-        <div className="flex items-center gap-1 mb-4">
+        <div className="flex items-center gap-1 mb-1">
           {[1, 2, 3, 4, 5].map(n => (
             <button
               key={n}
@@ -285,22 +288,36 @@ function ReviewModal({ rideName, onSubmit, onCancel, loading }: {
               onMouseEnter={() => setHoverRating(n)}
               onMouseLeave={() => setHoverRating(0)}
               className="p-0.5"
+              aria-label={`${n} star${n === 1 ? '' : 's'}`}
             >
-              <Star className={`w-7 h-7 transition-colors ${
+              <Star className={`w-8 h-8 transition-colors ${
                 n <= (hoverRating || rating) ? 'fill-amber-400 text-amber-400' : 'text-gray-300'
               }`} />
             </button>
           ))}
         </div>
+        <div className="h-5 mb-3 text-[12px] font-semibold text-amber-600">
+          {['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'][hoverRating || rating]}
+        </div>
 
-        <textarea
-          value={comment}
-          onChange={e => setComment(e.target.value)}
-          placeholder="Anything you'd like to add? (optional)"
-          rows={3}
-          maxLength={1000}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mb-4 resize-none focus:outline-none focus:ring-2 focus:ring-amber-300"
-        />
+        {/* ✅ NEW — the comment box appears once a star rating is chosen */}
+        {rating > 0 && (
+          <div className="mb-4">
+            <label className="block text-[12px] font-medium text-gray-700 mb-1.5">
+              Tell us more about your {rating}-star experience <span className="text-gray-400 font-normal">(optional)</span>
+            </label>
+            <textarea
+              value={comment}
+              onChange={e => setComment(e.target.value)}
+              placeholder={rating >= 4 ? 'What did you enjoy most?' : 'What could we do better?'}
+              rows={4}
+              maxLength={1000}
+              autoFocus
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-amber-300"
+            />
+            <div className="text-right text-[10px] text-gray-400 mt-1">{comment.length}/1000</div>
+          </div>
+        )}
 
         <div className="flex gap-2.5">
           <button onClick={onCancel} disabled={loading}
@@ -316,7 +333,7 @@ function ReviewModal({ rideName, onSubmit, onCancel, loading }: {
         </div>
       </div>
     </div>
-  )
+  , document.body)
 }
 
 function MiniMonthYearDropdown({ year, month, onChange, onClose }: {
@@ -502,8 +519,8 @@ function DateRangeModal({ from, to, onApply, onClose }: {
 
   const isActivePreset = (f: string, t: string) => tempFrom === f && tempTo === t
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
@@ -557,7 +574,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
         </div>
       </div>
     </div>
-  )
+  , document.body)
 }
 
 function DateRangeButton({ from, to, onClick }: { from: string; to: string; onClick: () => void }) {
@@ -581,10 +598,12 @@ function DateRangeButton({ from, to, onClick }: { from: string; to: string; onCl
 // ✅ NEW (Bug: no way to see a booking's complete details in one place) —
 // "View details" on a row opens this instead of relying on whatever fits
 // inline in the row itself.
-function BookingDetailModal({ booking, onClose, onViewRides }: {
-  booking: Booking; onClose: () => void; onViewRides: () => void
+function BookingDetailModal({ booking, onClose, onViewRides, onPaymentChanged }: {
+  booking: Booking; onClose: () => void; onViewRides: () => void; onPaymentChanged: (updated: Booking) => void
 }) {
   const b = booking
+  const [gcashOpen, setGcashOpen] = useState(false)
+  const canPay = (b.status === 'Pending' || b.status === 'Approved') && b.paymentStatus !== 'Paid'
   const pay = paymentSummary(b)
   const title = b.promoId ? (b.promoName ?? 'Bundle') : (b.rideName ?? 'Attraction')
   const imagePath = b.promoId ? b.promoImagePath : b.rideImagePath
@@ -603,8 +622,8 @@ function BookingDetailModal({ booking, onClose, onViewRides }: {
   const bookedAtLabel = fmtDateTime(b.bookedAt)
   if (bookedAtLabel) rows.push({ icon: <FileText className="w-3.5 h-3.5 text-slate-600" />, bg: 'bg-slate-100', label: 'Booked at', value: bookedAtLabel })
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-[75] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-[75] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -624,6 +643,20 @@ function BookingDetailModal({ booking, onClose, onViewRides }: {
         </div>
 
         <div className="overflow-y-auto flex-1 p-5 space-y-4">
+          {/* ✅ NEW — check-in pass: QR of the booking code for the ride attendant to scan */}
+          {(b.status === 'Pending' || b.status === 'Approved') && (
+            <BookingPass
+              code={b.bookingCode}
+              title={title}
+              kind={b.promoId ? 'Bundle' : 'Attraction'}
+              status={b.status}
+              guestName={b.guests?.[0]?.guestName ?? b.visitorName}
+              whenLabel={b.promoId
+                ? (b.includedRides?.[0]?.scheduleDate ? b.includedRides[0].scheduleDate.slice(0, 10) : undefined)
+                : [b.scheduleDate, b.startTime ? `${fmtTime(b.startTime)} – ${fmtTime(b.endTime)}` : ''].filter(Boolean).join(' · ')}
+            />
+          )}
+
           <div className="flex items-center gap-2 flex-wrap">
             <Badge label={b.status} />
             {pay.badge && <Badge label={pay.badge} />}
@@ -641,6 +674,43 @@ function BookingDetailModal({ booking, onClose, onViewRides }: {
             ) : null}
             {pay.note && (
               <div className={`text-[11px] font-medium leading-snug mt-1.5 ${pay.showPrice ? 'text-amber-600' : 'text-gray-500'}`}>{pay.note}</div>
+            )}
+
+            {/* ✅ NEW — payment method: pay at the gate (default) or GCash with proof */}
+            {b.paymentStatus === 'Paid' && b.paymentMethod === 'GCash' && (
+              <div className="mt-2 text-[11px] font-semibold text-green-700 bg-green-50 border border-green-100 rounded-lg px-3 py-2">
+                Paid via GCash · Ref {b.paymentReference}
+              </div>
+            )}
+            {canPay && b.paymentProofStatus === 'ForVerification' && (
+              <div className="mt-2 rounded-xl border border-blue-100 bg-blue-50 p-3 flex items-center gap-3">
+                <ProofImage path={b.paymentProofPath} className="w-14 h-14 flex-shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-blue-800">GCash payment under review</div>
+                  <div className="text-[11px] text-blue-700/80 mt-0.5">Ref {b.paymentReference} · we'll notify you once it's verified.</div>
+                </div>
+              </div>
+            )}
+            {canPay && b.paymentProofStatus === 'Rejected' && (
+              <div className="mt-2 rounded-xl border border-red-100 bg-red-50 p-3">
+                <div className="text-xs font-bold text-red-700">GCash payment not verified</div>
+                <div className="text-[11px] text-red-600 mt-0.5">{b.paymentRejectReason || 'The receipt could not be verified.'}</div>
+                <button type="button" onClick={() => setGcashOpen(true)}
+                  className="mt-2 px-4 py-1.5 rounded-full bg-red-600 text-white text-[11px] font-semibold hover:bg-red-700">Upload a new receipt</button>
+              </div>
+            )}
+            {canPay && b.paymentProofStatus !== 'ForVerification' && b.paymentProofStatus !== 'Rejected' && (
+              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="rounded-xl border-2 border-emerald-500 bg-emerald-50/50 p-3">
+                  <div className="text-xs font-bold text-emerald-800">Pay at the gate</div>
+                  <div className="text-[11px] text-emerald-700/80 mt-0.5">Show your pass; the attendant collects ₱{fmt(bookingAmount(b))}.</div>
+                </div>
+                <button type="button" onClick={() => setGcashOpen(true)}
+                  className="text-left rounded-xl border border-blue-200 bg-white p-3 hover:bg-blue-50 transition-colors">
+                  <div className="text-xs font-bold text-blue-700">Pay now with GCash</div>
+                  <div className="text-[11px] text-gray-500 mt-0.5">Upload your receipt for verification.</div>
+                </button>
+              </div>
             )}
           </div>
 
@@ -702,8 +772,12 @@ function BookingDetailModal({ booking, onClose, onViewRides }: {
           </button>
         </div>
       </div>
+
+      {gcashOpen && (
+        <GcashPayModal booking={b} onClose={() => setGcashOpen(false)} onDone={onPaymentChanged} />
+      )}
     </div>
-  )
+  , document.body)
 }
 
 export function MyBookings() {
@@ -1045,6 +1119,10 @@ export function MyBookings() {
       {detailTarget && (
         <BookingDetailModal
           booking={detailTarget}
+          onPaymentChanged={updated => {
+            setDetailTarget(prev => prev ? { ...prev, ...updated, guests: updated.guests ?? prev.guests } : updated)
+            fetchBookings({ silent: true })
+          }}
           onClose={() => setDetailTarget(null)}
           onViewRides={() => { setViewBookingRides(detailTarget); setDetailTarget(null) }}
         />

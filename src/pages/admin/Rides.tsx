@@ -450,6 +450,7 @@ export default function AdminRidesPage() {
   }, [params.page])
 
   const openCreate = () => {
+    setErrs({})
     setEditRide(null); setForm({ ...emptyForm }); setSavedForm({ ...emptyForm })
     setImageFile(null); setImagePreview('')
     setSelectedCategoryIds([]); setSavedCategoryIds([])
@@ -471,6 +472,7 @@ export default function AdminRidesPage() {
     (Object.keys(form) as (keyof typeof form)[]).some(key => String(form[key]) !== String(savedForm[key]))
 
   const openEdit = (ride: Ride) => {
+    setErrs({})
     setEditRide(ride)
     const loaded = {
       name: ride.name,
@@ -503,6 +505,14 @@ export default function AdminRidesPage() {
   const MAX_IMAGE_BYTES = 10 * 1024 * 1024
   const ALLOWED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif']
 
+  // ✅ NEW — inline (per-field) form errors, shown under each input.
+  const [errs, setErrs] = useState<Record<string, string>>({})
+  const clearErr = (k: string) => setErrs(prev => (prev[k] ? { ...prev, [k]: '' } : prev))
+  const errCls = (k: string, base = 'border-gray-300 focus:ring-green-300') =>
+    errs[k] ? 'border-red-400 focus:ring-red-200' : base
+  const FieldErr = ({ k }: { k: string }) =>
+    errs[k] ? <p data-field-error="true" className="text-xs text-red-500 mt-1">{errs[k]}</p> : null
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -521,86 +531,53 @@ export default function AdminRidesPage() {
     }
 
     setImageFile(file)
+    clearErr('image')
     setImagePreview(URL.createObjectURL(file))
   }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     const priceNum = parseFloat(String(form.price))
-    if (!form.name)           { toast.error('Attraction name is required.'); return }
-    if (isNaN(priceNum) || priceNum < 0) { toast.error('Please enter a valid price.'); return }
-    if (!editRide && !imageFile) { toast.error('Image is required for new attractions.'); return }
-    // ✅ NEW — these used to rely purely on the native min="1" attribute
-    // (silent browser bubble); now caught explicitly so noValidate on the
-    // form doesn't leave them unchecked client-side.
-    if (!form.maxCapacity || Number(form.maxCapacity) < 1) { toast.error('Capacity must be at least 1.'); return }
-    if (!form.durationMinutes || Number(form.durationMinutes) < 1) { toast.error('Duration must be at least 1 minute.'); return }
-    // ✅ CHANGED — used to mirror the backend's static [Range]
-    // DataAnnotations on CreateRideRequest with hardcoded numbers. Those
-    // attributes are gone; the bounds now come from the admin-configurable
-    // Settings module (`bounds`, fetched on mount), so this stays in sync
-    // with whatever an admin has set there — an out-of-range value is still
-    // caught here with the real wording instead of round-tripping to the
-    // server and coming back as a generic "Failed to save ride." — the
-    // server-side check still runs too (see catch block below), this is
-    // just to fail fast with the real message.
-    // ✅ CHANGED — validation errors now surface as a toast only (no more
-    // inline red banner in the modal), per request.
-    const fail = (msg: string) => { toast.error(msg); return true }
+    // ✅ CHANGED — validation now shows INLINE under the offending field (red
+    // border + message), all at once, instead of one toast at a time. Every
+    // check also still runs server-side; this just fails fast with the real wording.
+    const errors: Record<string, string> = {}
+    if (!form.name || !String(form.name).trim()) errors.name = 'Attraction name is required.'
+    if (form.price === '' || form.price == null || isNaN(priceNum) || priceNum < 0) errors.price = 'Enter a valid price (0 or more).'
+    if (!editRide && !imageFile) errors.image = 'An image is required for a new attraction.'
+    if (!form.maxCapacity || Number(form.maxCapacity) < 1) errors.maxCapacity = 'Capacity must be at least 1.'
+    if (!form.durationMinutes || Number(form.durationMinutes) < 1) errors.durationMinutes = 'Duration must be at least 1 minute.'
 
-    // ✅ CHANGED — once Rider Categories are selected, Min/Max height, age,
-    // and weight each get their own tighter floor/ceiling so neither side
-    // can quietly exclude one of the selected categories (see
-    // selectedFieldBounds above for why) — matches the live check on the
-    // fields below.
-    const minHeightFloor = selectedHeightBounds ? selectedHeightBounds.minFloor : bounds.minHeightFloorCm
-    const minHeightCeiling = selectedHeightBounds ? selectedHeightBounds.minCeiling : bounds.minHeightCeilingCm
-    const maxHeightFloor = selectedHeightBounds ? selectedHeightBounds.maxFloor : bounds.maxHeightFloorCm
-    const maxHeightCeiling = selectedHeightBounds ? selectedHeightBounds.maxCeiling : bounds.maxHeightCeilingCm
-    const heightRangeSuffix = selectedHeightBounds ? ` (${selectedHeightBounds.label} range)` : ''
-    if (form.minHeightCm !== '' && (Number(form.minHeightCm) < minHeightFloor || Number(form.minHeightCm) > minHeightCeiling)) {
-      if (fail(`Minimum height must be between ${minHeightFloor} and ${minHeightCeiling}${heightRangeSuffix} cm.`)) return
+    // Once Rider Categories are selected, Min/Max height, age, and weight each
+    // get their own tighter floor/ceiling (see selectedFieldBounds above).
+    const rangeChecks: [string, string | number, number, number, string | undefined, string][] = [
+      ['minHeightCm', form.minHeightCm, selectedHeightBounds ? selectedHeightBounds.minFloor : bounds.minHeightFloorCm, selectedHeightBounds ? selectedHeightBounds.minCeiling : bounds.minHeightCeilingCm, selectedHeightBounds?.label, 'Minimum height'],
+      ['maxHeightCm', form.maxHeightCm, selectedHeightBounds ? selectedHeightBounds.maxFloor : bounds.maxHeightFloorCm, selectedHeightBounds ? selectedHeightBounds.maxCeiling : bounds.maxHeightCeilingCm, selectedHeightBounds?.label, 'Maximum height'],
+      ['minAgeYears', form.minAgeYears, selectedAgeBounds ? selectedAgeBounds.minFloor : bounds.minAgeFloorYears, selectedAgeBounds ? selectedAgeBounds.minCeiling : bounds.minAgeCeilingYears, selectedAgeBounds?.label, 'Minimum age'],
+      ['maxAgeYears', form.maxAgeYears, selectedAgeBounds ? selectedAgeBounds.maxFloor : bounds.maxAgeFloorYears, selectedAgeBounds ? selectedAgeBounds.maxCeiling : bounds.maxAgeCeilingYears, selectedAgeBounds?.label, 'Maximum age'],
+      ['minWeightKg', form.minWeightKg, selectedWeightBounds ? selectedWeightBounds.minFloor : bounds.minWeightFloorKg, selectedWeightBounds ? selectedWeightBounds.minCeiling : bounds.minWeightCeilingKg, selectedWeightBounds?.label, 'Minimum weight'],
+      ['maxWeightKg', form.maxWeightKg, selectedWeightBounds ? selectedWeightBounds.maxFloor : bounds.maxWeightFloorKg, selectedWeightBounds ? selectedWeightBounds.maxCeiling : bounds.maxWeightCeilingKg, selectedWeightBounds?.label, 'Maximum weight'],
+    ]
+    for (const [key, value, lo, hi, label, title] of rangeChecks) {
+      if (value !== '' && value != null && (Number(value) < lo || Number(value) > hi)) {
+        errors[key] = `${title} must be between ${lo} and ${hi}${label ? ` (${label} range)` : ''}.`
+      }
     }
-    if (form.maxHeightCm !== '' && (Number(form.maxHeightCm) < maxHeightFloor || Number(form.maxHeightCm) > maxHeightCeiling)) {
-      if (fail(`Maximum height must be between ${maxHeightFloor} and ${maxHeightCeiling}${heightRangeSuffix} cm.`)) return
-    }
+    // A real range needs Min strictly less than Max.
+    if (form.minHeightCm !== '' && form.maxHeightCm !== '' && Number(form.minHeightCm) >= Number(form.maxHeightCm) && !errors.maxHeightCm)
+      errors.maxHeightCm = 'Max height must be greater than min height.'
+    if (form.minAgeYears !== '' && form.maxAgeYears !== '' && Number(form.minAgeYears) >= Number(form.maxAgeYears) && !errors.maxAgeYears)
+      errors.maxAgeYears = 'Max age must be greater than min age.'
+    if (form.minWeightKg !== '' && form.maxWeightKg !== '' && Number(form.minWeightKg) >= Number(form.maxWeightKg) && !errors.maxWeightKg)
+      errors.maxWeightKg = 'Max weight must be greater than min weight.'
 
-    const minAgeFloor = selectedAgeBounds ? selectedAgeBounds.minFloor : bounds.minAgeFloorYears
-    const minAgeCeiling = selectedAgeBounds ? selectedAgeBounds.minCeiling : bounds.minAgeCeilingYears
-    const maxAgeFloor = selectedAgeBounds ? selectedAgeBounds.maxFloor : bounds.maxAgeFloorYears
-    const maxAgeCeiling = selectedAgeBounds ? selectedAgeBounds.maxCeiling : bounds.maxAgeCeilingYears
-    const ageRangeSuffix = selectedAgeBounds ? ` (${selectedAgeBounds.label} range)` : ''
-    if (form.minAgeYears !== '' && (Number(form.minAgeYears) < minAgeFloor || Number(form.minAgeYears) > minAgeCeiling)) {
-      if (fail(`Minimum age must be between ${minAgeFloor} and ${minAgeCeiling}${ageRangeSuffix}.`)) return
+    if (Object.keys(errors).length > 0) {
+      setErrs(errors)
+      // bring the first problem field into view
+      setTimeout(() => document.querySelector('[data-field-error="true"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0)
+      return
     }
-    if (form.maxAgeYears !== '' && (Number(form.maxAgeYears) < maxAgeFloor || Number(form.maxAgeYears) > maxAgeCeiling)) {
-      if (fail(`Maximum age must be between ${maxAgeFloor} and ${maxAgeCeiling}${ageRangeSuffix}.`)) return
-    }
-
-    const minWeightFloor = selectedWeightBounds ? selectedWeightBounds.minFloor : bounds.minWeightFloorKg
-    const minWeightCeiling = selectedWeightBounds ? selectedWeightBounds.minCeiling : bounds.minWeightCeilingKg
-    const maxWeightFloor = selectedWeightBounds ? selectedWeightBounds.maxFloor : bounds.maxWeightFloorKg
-    const maxWeightCeiling = selectedWeightBounds ? selectedWeightBounds.maxCeiling : bounds.maxWeightCeilingKg
-    const weightRangeSuffix = selectedWeightBounds ? ` (${selectedWeightBounds.label} range)` : ''
-    if (form.minWeightKg !== '' && (Number(form.minWeightKg) < minWeightFloor || Number(form.minWeightKg) > minWeightCeiling)) {
-      if (fail(`Minimum weight must be between ${minWeightFloor} and ${minWeightCeiling}${weightRangeSuffix} kg.`)) return
-    }
-    if (form.maxWeightKg !== '' && (Number(form.maxWeightKg) < maxWeightFloor || Number(form.maxWeightKg) > maxWeightCeiling)) {
-      if (fail(`Maximum weight must be between ${maxWeightFloor} and ${maxWeightCeiling}${weightRangeSuffix} kg.`)) return
-    }
-    // ✅ CHANGED — sanity-check the restriction ranges before submitting.
-    // Was `>` only, which let Min == Max slip through (e.g. Min age 10,
-    // Max age 10) — a real range needs Min strictly less than Max, so this
-    // is now `>=`.
-    if (form.minHeightCm !== '' && form.maxHeightCm !== '' && Number(form.minHeightCm) >= Number(form.maxHeightCm)) {
-      if (fail('Min height must be less than max height.')) return
-    }
-    if (form.minAgeYears !== '' && form.maxAgeYears !== '' && Number(form.minAgeYears) >= Number(form.maxAgeYears)) {
-      if (fail('Min age must be less than max age.')) return
-    }
-    if (form.minWeightKg !== '' && form.maxWeightKg !== '' && Number(form.minWeightKg) >= Number(form.maxWeightKg)) {
-      if (fail('Min weight must be less than max weight.')) return
-    }
+    setErrs({})
     setSaving(true)
     try {
       const fd = new FormData()
@@ -991,13 +968,15 @@ export default function AdminRidesPage() {
                     <p className="text-xs text-gray-400 mt-1.5">JPG, PNG, WEBP, HEIC/HEIF · Max 10MB</p>
                   </div>
                 </div>
+                <FieldErr k="image" />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Attraction name *</label>
-                <input value={form.name} onChange={e => setForm({...form, name: e.target.value})}
-                  required placeholder="Dragon Coaster"
-                  className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-300" />
+                <input value={form.name} onChange={e => { setForm({...form, name: e.target.value}); clearErr('name') }}
+                  placeholder="Dragon Coaster"
+                  className={`w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 ${errCls('name')}`} />
+                <FieldErr k="name" />
               </div>
 
               <div>
@@ -1013,23 +992,24 @@ export default function AdminRidesPage() {
                   <input
                     type="number" min="0" step="0.01"
                     value={form.price}
-                    onChange={e => setForm({...form, price: e.target.value})}
-                    required placeholder="150.00"
-                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-300" />
+                    onChange={e => { setForm({...form, price: e.target.value}); clearErr('price') }}
+                    placeholder="150.00"
+                    className={`w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 ${errCls('price')}`} />
+                  <FieldErr k="price" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Capacity *</label>
                   <input type="number" min="1" value={form.maxCapacity ?? 20}
-                    onChange={e => setForm({...form, maxCapacity: parseInt(e.target.value)})}
-                    required
-                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-300" />
+                    onChange={e => { setForm({...form, maxCapacity: parseInt(e.target.value)}); clearErr('maxCapacity') }}
+                    className={`w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 ${errCls('maxCapacity')}`} />
+                  <FieldErr k="maxCapacity" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Duration (min) *</label>
                   <input type="number" min="1" value={form.durationMinutes ?? 5}
-                    onChange={e => setForm({...form, durationMinutes: parseInt(e.target.value)})}
-                    required
-                    className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-300" />
+                    onChange={e => { setForm({...form, durationMinutes: parseInt(e.target.value)}); clearErr('durationMinutes') }}
+                    className={`w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 ${errCls('durationMinutes')}`} />
+                  <FieldErr k="durationMinutes" />
                 </div>
               </div>
 
@@ -1109,13 +1089,13 @@ export default function AdminRidesPage() {
                       <input type="number"
                         min={minHeightFloor} max={minHeightCeiling}
                         value={form.minHeightCm}
-                        onChange={e => setForm({...form, minHeightCm: e.target.value})}
+                        onChange={e => { setForm({...form, minHeightCm: e.target.value}); clearErr('minHeightCm') }}
                         placeholder="No restriction"
                         className={`w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 ${
-                          minHeightErr ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-green-300'
+                          (minHeightErr || errs.minHeightCm) ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-green-300'
                         }`} />
-                      {minHeightErr && (
-                        <p className="text-xs text-red-500 mt-1">{minHeightErr}</p>
+                      {(minHeightErr || errs.minHeightCm) && (
+                        <p data-field-error="true" className="text-xs text-red-500 mt-1">{minHeightErr || errs.minHeightCm}</p>
                       )}
                     </div>
                     <div>
@@ -1123,13 +1103,13 @@ export default function AdminRidesPage() {
                       <input type="number"
                         min={maxHeightFloor} max={maxHeightCeiling}
                         value={form.maxHeightCm}
-                        onChange={e => setForm({...form, maxHeightCm: e.target.value})}
+                        onChange={e => { setForm({...form, maxHeightCm: e.target.value}); clearErr('maxHeightCm') }}
                         placeholder="No restriction"
                         className={`w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 ${
-                          maxHeightErr ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-green-300'
+                          (maxHeightErr || errs.maxHeightCm) ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-green-300'
                         }`} />
-                      {maxHeightErr && (
-                        <p className="text-xs text-red-500 mt-1">{maxHeightErr}</p>
+                      {(maxHeightErr || errs.maxHeightCm) && (
+                        <p data-field-error="true" className="text-xs text-red-500 mt-1">{maxHeightErr || errs.maxHeightCm}</p>
                       )}
                     </div>
                   </div>
@@ -1160,13 +1140,13 @@ export default function AdminRidesPage() {
                       <input type="number"
                         min={minAgeFloor} max={minAgeCeiling}
                         value={form.minAgeYears}
-                        onChange={e => setForm({...form, minAgeYears: e.target.value})}
+                        onChange={e => { setForm({...form, minAgeYears: e.target.value}); clearErr('minAgeYears') }}
                         placeholder="No restriction"
                         className={`w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 ${
-                          minAgeErr ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-green-300'
+                          (minAgeErr || errs.minAgeYears) ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-green-300'
                         }`} />
-                      {minAgeErr && (
-                        <p className="text-xs text-red-500 mt-1">{minAgeErr}</p>
+                      {(minAgeErr || errs.minAgeYears) && (
+                        <p data-field-error="true" className="text-xs text-red-500 mt-1">{minAgeErr || errs.minAgeYears}</p>
                       )}
                     </div>
                     <div>
@@ -1174,13 +1154,13 @@ export default function AdminRidesPage() {
                       <input type="number"
                         min={maxAgeFloor} max={maxAgeCeiling}
                         value={form.maxAgeYears}
-                        onChange={e => setForm({...form, maxAgeYears: e.target.value})}
+                        onChange={e => { setForm({...form, maxAgeYears: e.target.value}); clearErr('maxAgeYears') }}
                         placeholder="No restriction"
                         className={`w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 ${
-                          maxAgeErr ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-green-300'
+                          (maxAgeErr || errs.maxAgeYears) ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-green-300'
                         }`} />
-                      {maxAgeErr && (
-                        <p className="text-xs text-red-500 mt-1">{maxAgeErr}</p>
+                      {(maxAgeErr || errs.maxAgeYears) && (
+                        <p data-field-error="true" className="text-xs text-red-500 mt-1">{maxAgeErr || errs.maxAgeYears}</p>
                       )}
                     </div>
                   </div>
@@ -1206,13 +1186,13 @@ export default function AdminRidesPage() {
                       <input type="number"
                         min={minWeightFloor} max={minWeightCeiling}
                         value={form.minWeightKg}
-                        onChange={e => setForm({...form, minWeightKg: e.target.value})}
+                        onChange={e => { setForm({...form, minWeightKg: e.target.value}); clearErr('minWeightKg') }}
                         placeholder="No restriction"
                         className={`w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 ${
-                          minWeightErr ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-green-300'
+                          (minWeightErr || errs.minWeightKg) ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-green-300'
                         }`} />
-                      {minWeightErr && (
-                        <p className="text-xs text-red-500 mt-1">{minWeightErr}</p>
+                      {(minWeightErr || errs.minWeightKg) && (
+                        <p data-field-error="true" className="text-xs text-red-500 mt-1">{minWeightErr || errs.minWeightKg}</p>
                       )}
                     </div>
                     <div>
@@ -1220,13 +1200,13 @@ export default function AdminRidesPage() {
                       <input type="number"
                         min={maxWeightFloor} max={maxWeightCeiling}
                         value={form.maxWeightKg}
-                        onChange={e => setForm({...form, maxWeightKg: e.target.value})}
+                        onChange={e => { setForm({...form, maxWeightKg: e.target.value}); clearErr('maxWeightKg') }}
                         placeholder="No restriction"
                         className={`w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 ${
-                          maxWeightErr ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-green-300'
+                          (maxWeightErr || errs.maxWeightKg) ? 'border-red-400 focus:ring-red-200' : 'border-gray-300 focus:ring-green-300'
                         }`} />
-                      {maxWeightErr && (
-                        <p className="text-xs text-red-500 mt-1">{maxWeightErr}</p>
+                      {(maxWeightErr || errs.maxWeightKg) && (
+                        <p data-field-error="true" className="text-xs text-red-500 mt-1">{maxWeightErr || errs.maxWeightKg}</p>
                       )}
                     </div>
                   </div>

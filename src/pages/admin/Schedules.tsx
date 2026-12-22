@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import type { FormEvent } from 'react'
 import { Plus, Pencil, Calendar, Clock, Users, CheckCircle2, Trash2, Loader2, X, ChevronDown, Search, ChevronRight, ChevronLeft, UserCog, AlarmClock, Tag } from 'lucide-react'
 import type { Schedule, Ride, User } from '../../types'
@@ -476,6 +476,7 @@ function DatePicker({ value, onChange }: {
   // (and its overflow-y-auto scroll box) entirely, and is clamped to stay
   // on-screen instead of bleeding off the right edge of the viewport.
   const btnRef = useRef<HTMLButtonElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
   const [coords, setCoords] = useState({ top: 0, left: 0 })
   const POPUP_WIDTH = 288 // w-72
 
@@ -490,6 +491,25 @@ function DatePicker({ value, onChange }: {
     }
     setOpen(true)
   }
+
+  // ✅ FIXED — the calendar always opened BELOW the field, so a field near the
+  // bottom of the screen (e.g. in the taller Add Schedule form) had the lower
+  // weeks cut off by the viewport. Once the panel has rendered we measure it
+  // and, if it doesn't fit below, flip it above the field (or pin it inside
+  // the viewport if neither side has room).
+  useLayoutEffect(() => {
+    if (!open) return
+    const pop = popRef.current, btn = btnRef.current?.getBoundingClientRect()
+    if (!pop || !btn) return
+    const h = pop.offsetHeight
+    const below = btn.bottom + 4
+    let top = below
+    if (below + h > window.innerHeight - 8) {
+      const above = btn.top - 4 - h
+      top = above >= 8 ? above : Math.max(8, window.innerHeight - 8 - h)
+    }
+    setCoords(c => (c.top === top ? c : { ...c, top }))
+  }, [open, viewMonth, viewYear])
 
   // Close instead of drifting out of alignment if the modal scrolls or the
   // window resizes while the panel is open.
@@ -543,7 +563,7 @@ function DatePicker({ value, onChange }: {
       {open && (
         <>
           <div className="fixed inset-0 z-[60]" onClick={() => setOpen(false)} />
-          <div className="fixed z-[70] w-72 bg-white border border-gray-200 rounded-2xl shadow-xl overflow-hidden"
+          <div ref={popRef} className="fixed z-[70] w-72 bg-white border border-gray-200 rounded-2xl shadow-xl overflow-hidden"
             style={{ top: coords.top, left: coords.left }}>
             {/* Month navigator */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
@@ -1232,8 +1252,8 @@ export default function AdminSchedulesPage() {
       {/* Create / Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between px-8 py-6 sticky top-0 bg-white z-10 border-b border-gray-100">
+          <div className="bg-white rounded-2xl w-full max-w-5xl max-h-[94vh] overflow-y-auto shadow-2xl">
+            <div className="flex items-center justify-between px-7 py-4 sticky top-0 bg-white z-10 border-b border-gray-100">
               <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${editSched ? 'bg-blue-50' : 'bg-emerald-50'}`}>
                   {editSched ? <Pencil className="w-5 h-5 text-blue-600" /> : <Plus className="w-5 h-5 text-emerald-600" />}
@@ -1253,7 +1273,14 @@ export default function AdminSchedulesPage() {
                 bubble ("Value must be less than or equal to...") never
                 appears; every check already runs in handleSubmitClick and
                 reports via toast instead. */}
-            <form onSubmit={handleSubmitClick} noValidate className="p-8 space-y-6">
+            <form onSubmit={handleSubmitClick} noValidate className="p-6 lg:p-7">
+              {/* ✅ CHANGED — two-column layout on desktop so the whole form is
+                  visible at once (no more scrolling up and down to fill in
+                  the missing fields). Left: what/when (attraction, type,
+                  dates, attendant). Right: the times and slots. Stacks to a
+                  single column on small screens. */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-5">
+              <div className="space-y-5 min-w-0">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Attraction <span className="text-red-500">*</span></label>
                 <SearchableSelect
@@ -1390,7 +1417,7 @@ export default function AdminSchedulesPage() {
                         Pick a start and end date above to assign an attendant per day.
                       </div>
                     ) : (
-                      <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                      <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
                         {rangeDates.map(d => (
                           <div key={d} className="flex items-center gap-2">
                             <div className="w-24 flex-shrink-0 text-xs font-medium text-gray-600">
@@ -1415,6 +1442,9 @@ export default function AdminSchedulesPage() {
                 </>
               )}
 
+              </div>{/* /left column */}
+
+              <div className="space-y-5 min-w-0">
               {/* ✅ NEW — Call time: must be strictly earlier than Start time. */}
               <div>
                 <label className="flex items-center gap-1.5 text-sm font-medium text-gray-700 mb-1.5">
@@ -1502,7 +1532,10 @@ export default function AdminSchedulesPage() {
                   </select>
                 </div>
               )}
-              <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-100">
+              </div>{/* /right column */}
+              </div>{/* /two-column grid */}
+
+              <div className="flex items-center justify-end gap-3 pt-4 mt-5 border-t border-gray-100">
                 <button type="button" onClick={() => setModalOpen(false)}
                   className="px-4 py-2 border border-gray-300 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-50 transition-colors">
                   Cancel

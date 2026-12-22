@@ -1,15 +1,16 @@
 import { useEffect, useState, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Ticket, CheckCircle2, Clock, XCircle,
   Users, Calendar, ChevronLeft, ChevronRight, ChevronDown,
   Search, MapPin, ZoomIn, X, Loader2, ArrowLeft,
   UserCog, AlarmClock,
   FerrisWheel, Tag, PackageCheck, Star, Ruler, Cake, Weight,
-  Filter, Banknote, SortAsc, SortDesc, Type, Maximize2, LayoutGrid,
-  Baby, Backpack, Briefcase
+  Filter, Banknote, SortAsc, SortDesc, Type, Maximize2,
+  Baby, Backpack, Briefcase, BellRing, BellOff
 } from 'lucide-react'
 import type { Ride, RidePromo, PromoRideItem, PaginationRequest, RideValidationSettings } from '../../types'
-import api, { promoApi, bookingApi, settingsApi } from '../../services/api'
+import api, { promoApi, bookingApi, settingsApi, waitlistApi } from '../../services/api'
 import { useAuth } from '../../hooks/useAuth'
 import toast from 'react-hot-toast'
 
@@ -261,46 +262,6 @@ function RideSortDirCombobox({ value, onChange }: { value: 'ASC'|'DESC'; onChang
                   value === o.value ? 'bg-gray-100 text-gray-900 font-semibold' : 'text-gray-700 hover:bg-gray-50'
                 }`}>
                 {o.icon}
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
-// ── Rides per page — mid-small cards need a page size the visitor can pick,
-// rather than a hardcoded value ──────────────────────────────────
-const RIDE_PAGE_SIZE_OPTS = [
-  { value: 8,  label: '8 per page' },
-  { value: 10, label: '10 per page' },
-  { value: 12, label: '12 per page' },
-]
-
-function RidePageSizeCombobox({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  const [open, setOpen] = useState(false)
-  const current = RIDE_PAGE_SIZE_OPTS.find(o => o.value === value) ?? RIDE_PAGE_SIZE_OPTS[0]
-
-  return (
-    <div className="relative">
-      <button type="button" onClick={() => setOpen(p => !p)}
-        className="flex items-center gap-2 pl-3 pr-3 py-2 border border-gray-200 rounded-xl text-xs font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors">
-        <LayoutGrid className="w-3.5 h-3.5 text-gray-500" />
-        {current.label}
-        <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute z-20 mt-1 right-0 sm:left-0 w-32 bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden">
-            {RIDE_PAGE_SIZE_OPTS.map(o => (
-              <button key={o.value} type="button"
-                onClick={() => { onChange(o.value); setOpen(false) }}
-                className={`w-full flex items-center gap-2 text-left px-3 py-2 text-xs transition-colors ${
-                  value === o.value ? 'bg-gray-100 text-gray-900 font-semibold' : 'text-gray-700 hover:bg-gray-50'
-                }`}>
                 {o.label}
               </button>
             ))}
@@ -960,7 +921,7 @@ export function VisitorDashboard() {
   const [rides, setRides]         = useState<Ride[]>([])
   const [ridePag, setRidePag]     = useState({ currentPage:1, totalPages:1, totalCount:0, pageSize:8 })
   // ✅ CHANGED — default page size bumped from 6 to 9 to match the new
-  // mid-small card layout (paired with RidePageSizeCombobox below).
+  // mid-small card layout.
   const [rideParams, setRideParams] = useState<PaginationRequest>({ page:1, pageSize:8, search:'' })
   const [loading, setLoading]     = useState(true)
   const [search, setSearch]       = useState('')
@@ -1032,7 +993,7 @@ export function VisitorDashboard() {
   // this page keeps is a lightweight "your activity this month" stats
   // summary, fed by its own slim fetch below — no pagination/search/filter
   // state needed for that.
-  const [bookStats, setBookStats] = useState({ total:0, upcoming:0, completed:0, cancelled:0 })
+  const [bookStats, setBookStats] = useState({ total:0, upcoming:0, completed:0, missed:0, cancelled:0 })
   const [allBookingsRaw, setAllBookingsRaw] = useState<any[]>([])
 
   // modals
@@ -1126,6 +1087,57 @@ export function VisitorDashboard() {
     } finally { bookingInFlight.current = false; setPromoBookingLoading(false) }
   }
 
+  // ✅ NEW — "Notify me": subscribe to a ride that has no open schedule.
+  // Status comes from the API so the button state survives a refresh.
+  const [waitSub, setWaitSub]   = useState(false)
+  const [waitBusy, setWaitBusy] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  useEffect(() => {
+    if (!selectedRide || schedLoading || schedules.length > 0) return
+    let alive = true
+    waitlistApi.status(selectedRide.id)
+      .then(r => { if (alive) setWaitSub(!!(r.data?.data?.subscribed)) })
+      .catch(() => { if (alive) setWaitSub(false) })
+    return () => { alive = false }
+  }, [selectedRide?.id, schedLoading, schedules.length])
+
+  const toggleWaitlist = async () => {
+    if (!selectedRide || waitBusy) return
+    setWaitBusy(true)
+    try {
+      if (waitSub) {
+        await waitlistApi.unsubscribe(selectedRide.id)
+        setWaitSub(false)
+        toast.success('Alert cancelled.')
+      } else {
+        const r = await waitlistApi.subscribe(selectedRide.id)
+        setWaitSub(true)
+        toast.success(r.data?.message ?? "You'll be notified when slots open.")
+      }
+    } catch (e: any) {
+      toast.error(getErrorMessage(e, 'Could not update your alert.'))
+      // the ride may have just gotten slots — refresh the list
+      if (selectedRide) fetchSchedules(selectedRide)
+    } finally { setWaitBusy(false) }
+  }
+
+  // ✅ NEW — deep link from a "Slots are now open" notification: /visitor?rideId=X
+  useEffect(() => {
+    const id = Number(searchParams.get('rideId'))
+    if (!id) return
+    let alive = true
+    api.get(`/api/ride/${id}`)
+      .then(res => {
+        const ride = res.data?.data
+        if (alive && ride && !ride.isDeleted) { setViewMode('rides'); fetchSchedules(ride) }
+        else if (alive) toast.error('That attraction is no longer available.')
+      })
+      .catch(() => { if (alive) toast.error('Could not open that attraction.') })
+      .finally(() => { if (alive) setSearchParams({}, { replace: true }) })
+    return () => { alive = false }
+  }, [searchParams.get('rideId')])
+
   const fetchRides = async () => {
     setLoading(true)
     try {
@@ -1217,6 +1229,7 @@ export function VisitorDashboard() {
       total:     monthly.length,
       upcoming:  monthly.filter((b: any) => b.status === 'Approved').length,
       completed: monthly.filter((b: any) => b.status === 'Completed').length,
+      missed:    monthly.filter((b: any) => b.status === 'Missed').length,
       cancelled: monthly.filter((b: any) => b.status === 'Cancelled').length,
     })
   }, [allBookingsRaw, filterMonth, filterYear])
@@ -1249,11 +1262,12 @@ export function VisitorDashboard() {
           accent="emerald"
         />
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         {[
           { label:'Total bookings', value:bookStats.total,     icon:<Ticket className="w-5 h-5 text-white" />, g:'from-emerald-500 to-emerald-600' },
           { label:'Upcoming',       value:bookStats.upcoming,  icon:<Clock className="w-5 h-5 text-white" />,  g:'from-amber-400 to-amber-500' },
           { label:'Completed',      value:bookStats.completed, icon:<CheckCircle2 className="w-5 h-5 text-white" />, g:'from-blue-500 to-blue-600' },
+          { label:'Missed',         value:bookStats.missed,    icon:<AlarmClock className="w-5 h-5 text-white" />, g:'from-orange-500 to-orange-600' },
           { label:'Cancelled',      value:bookStats.cancelled, icon:<XCircle className="w-5 h-5 text-white" />, g:'from-red-500 to-red-600' },
         ].map(s => (
           <div key={s.label} className={`relative overflow-hidden rounded-2xl p-5 text-white bg-gradient-to-br ${s.g} shadow-sm`}>
@@ -1291,11 +1305,7 @@ export function VisitorDashboard() {
                 <RideSortDirCombobox
                   value={rideParams.sortDirection ?? 'ASC'}
                   onChange={v => setRideParams(p => ({ ...p, sortDirection: v, page: 1 }))} />
-                {/* ✅ NEW — lets the visitor pick how many mid-small cards
-                    load per page instead of a fixed 6. */}
-                <RidePageSizeCombobox
-                  value={rideParams.pageSize ?? 9}
-                  onChange={v => setRideParams(p => ({ ...p, pageSize: v, page: 1 }))} />
+                {/* Page size is fixed (8 per page) — visitors don't choose it. */}
                 <div className="relative w-full sm:w-auto">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none" />
                   <input value={search}
@@ -1312,7 +1322,7 @@ export function VisitorDashboard() {
               // sized to the current page size, so paging/sorting/filtering
               // doesn't cause the whole list to flash empty.
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 p-5">
-                {Array.from({ length: rideParams.pageSize ?? 8 }).map((_, i) => <RideCardSkeleton key={i} />)}
+                {Array.from({ length: 8 }).map((_, i) => <RideCardSkeleton key={i} />)}
               </div>
             ) : rides.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-14 text-gray-400">
@@ -1506,7 +1516,20 @@ export function VisitorDashboard() {
               <div className="flex flex-col items-center justify-center py-14 text-gray-400">
                 <Calendar className="w-14 h-14 mb-3 text-gray-200" />
                 <div className="font-semibold text-gray-500">No available schedules</div>
-                <div className="text-xs mt-1">Check back later for upcoming slots.</div>
+                <div className="text-xs mt-1 text-center max-w-xs">
+                  {waitSub
+                    ? "You're on the list — we'll alert you in your notification bell the moment a slot opens."
+                    : 'Get alerted in your notification bell as soon as a new schedule opens.'}
+                </div>
+                <button type="button" onClick={toggleWaitlist} disabled={waitBusy}
+                  className={`mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-60 ${
+                    waitSub
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                      : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}>
+                  {waitBusy ? <Loader2 className="w-4 h-4 animate-spin" />
+                    : waitSub ? <BellOff className="w-4 h-4" /> : <BellRing className="w-4 h-4" />}
+                  {waitSub ? "You'll be notified · Cancel alert" : 'Notify me'}
+                </button>
               </div>
             ) : (
               <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-3">

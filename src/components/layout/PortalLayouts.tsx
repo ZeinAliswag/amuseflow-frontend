@@ -925,12 +925,16 @@ function getNotificationVisual(n: Notification) {
     return { Icon: Wallet, iconBg: 'bg-emerald-100', iconColor: 'text-emerald-600', accent: 'bg-emerald-500' }
   if (t.includes('approved'))
     return { Icon: PartyPopper, iconBg: 'bg-blue-100', iconColor: 'text-blue-600', accent: 'bg-blue-500' }
+  // ✅ NEW — "Notify me" alert: a slot opened on a ride the visitor was waiting for.
+  if (n.module === 'Waitlist')
+    return { Icon: Calendar, iconBg: 'bg-emerald-100', iconColor: 'text-emerald-600', accent: 'bg-emerald-500' }
   if (n.module === 'Schedule' || t.includes('schedule'))
     return { Icon: Calendar, iconBg: 'bg-amber-100', iconColor: 'text-amber-600', accent: 'bg-amber-500' }
   return { Icon: Ticket, iconBg: 'bg-gray-100', iconColor: 'text-gray-500', accent: 'bg-gray-400' }
 }
 
 function NotificationBell() {
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
@@ -983,6 +987,15 @@ function NotificationBell() {
     setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, isRead: true } : x))
     setUnreadCount(c => Math.max(0, c - 1))
     try { await notificationApi.markAsRead(n.id) } catch { fetchUnreadCount() }
+  }
+
+  // ✅ NEW — clicking a "Notify me" alert deep-links to that ride's booking screen.
+  const handleItemClick = (n: Notification) => {
+    handleMarkRead(n)
+    if (n.module === 'Waitlist' && n.relatedId) {
+      setOpen(false)
+      navigate(`/visitor?rideId=${n.relatedId}`)
+    }
   }
 
   const handleMarkAllRead = async () => {
@@ -1097,8 +1110,8 @@ function NotificationBell() {
                       // role="button" keeps it clickable (mouse + keyboard)
                       // and accessible, while leaving its text selectable.
                       <div key={n.id} role="button" tabIndex={0}
-                        onClick={() => handleMarkRead(n)}
-                        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleMarkRead(n) } }}
+                        onClick={() => handleItemClick(n)}
+                        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleItemClick(n) } }}
                         className={`relative w-full text-left px-4 py-3.5 flex items-start gap-3 hover:bg-gray-50 transition-colors cursor-pointer select-text ${!n.isRead ? 'bg-blue-50/50' : ''}`}>
                         {!n.isRead && <span className={`absolute left-0 top-0 bottom-0 w-[3px] ${accent}`} />}
                         <div className={`w-9 h-9 rounded-full ${iconBg} flex items-center justify-center flex-shrink-0`}>

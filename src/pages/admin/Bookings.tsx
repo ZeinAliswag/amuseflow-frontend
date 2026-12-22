@@ -3,16 +3,18 @@ import {
   CheckCircle2, XCircle, Ticket,
   Calendar, Clock, ChevronLeft, ChevronRight,
   Search, Loader2, X, ChevronDown, CalendarDays, Phone,
-  FerrisWheel, AlarmClock, BadgePercent, CheckSquare, Square
+  FerrisWheel, AlarmClock, BadgePercent, CheckSquare, Square, Receipt
 } from 'lucide-react'
 import type { Booking, BookingPromoItem, PaginationRequest } from '../../types'
-import api from '../../services/api'
+import api, { bookingApi } from '../../services/api'
 import toast from 'react-hot-toast'
 import { exportReportExcel, exportReportPdf } from '../../components/shared/exportReport'
 import type { ReportColumn } from '../../components/shared/exportReport'
 import { ExportModal, ExportMenu } from '../../components/shared/ExportModal'
 import type { ExportFormat } from '../../components/shared/ExportModal'
 import { useAuth } from '../../hooks/useAuth'
+import { ProofImage, bookingAmount, paymentMethodLabel, paymentMethodTone } from '../../components/shared/GcashPayment'
+import { createPortal } from 'react-dom'
 
 // ✅ NEW — persists the admin's filter picks (status/payment/date range/page
 // size — deliberately not search text or the current page number, which
@@ -43,7 +45,11 @@ function saveStoredFilters(f: StoredFilters) {
 const fmt = (n: any) => Number(n ?? 0).toFixed(2)
 
 const STATUS_OPTS = ['Pending', 'Approved', 'Rejected', 'Cancelled', 'Completed', 'Missed']
-const PAY_OPTS   = ['Paid', 'Unpaid']
+// ✅ CHANGED — 'For verification' = GCash receipts waiting for the admin.
+const PAY_OPTS   = ['Paid', 'Unpaid', 'For verification']
+const payParams = (v: string) => v === 'For verification'
+  ? { paymentProofStatus: 'ForVerification' as const, paymentStatus: 'Unpaid' as const }
+  : { paymentStatus: v || undefined }
 
 const toISO = (d: Date) => {
   const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0')
@@ -235,7 +241,7 @@ const STATUS_DOT: Record<string,string> = {
   Completed:'bg-blue-500', Cancelled:'bg-gray-400', Missed:'bg-orange-500',
 }
 const PAY_DOT: Record<string,string> = {
-  Paid:'bg-green-500', Unpaid:'bg-amber-500',
+  Paid:'bg-green-500', Unpaid:'bg-amber-500', 'For verification':'bg-blue-500',
 }
 
 // ── Generic Filter Dropdown (status / payment) ──────────────────
@@ -566,6 +572,104 @@ function DateRangeButton({ from, to, onClick }: { from: string; to: string; onCl
 }
 
 // ── Confirm Modal ──────────────────────────────────────────────
+// ✅ NEW — admin reviews a visitor's GCash receipt and verifies / rejects it.
+function PaymentReviewModal({ booking, onClose, onDone }: {
+  booking: Booking; onClose: () => void; onDone: () => void
+}) {
+  const [rejecting, setRejecting] = useState(false)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const amount = bookingAmount(booking)
+  const title = booking.promoId ? (booking.promoName ?? 'Bundle') : (booking.rideName ?? 'Attraction')
+
+  const verify = async () => {
+    setBusy(true)
+    try {
+      const r = await bookingApi.verifyPayment(booking.id)
+      toast.success(r.data?.message ?? 'Payment verified.')
+      onDone(); onClose()
+    } catch (e: any) { toast.error(getErrorMessage(e, 'Could not verify the payment.')) }
+    finally { setBusy(false) }
+  }
+  const reject = async () => {
+    if (reason.trim().length < 3) { toast.error('Please give a short reason.'); return }
+    setBusy(true)
+    try {
+      const r = await bookingApi.rejectPayment(booking.id, reason.trim())
+      toast.success(r.data?.message ?? 'Payment rejected.')
+      onDone(); onClose()
+    } catch (e: any) { toast.error(getErrorMessage(e, 'Could not reject the payment.')) }
+    finally { setBusy(false) }
+  }
+
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[75] flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+        <div className="flex items-center justify-between px-7 py-5 border-b border-gray-100 flex-shrink-0">
+          <div>
+            <div className="font-bold text-gray-900 text-base">Review GCash payment</div>
+            <div className="font-mono text-[11px] text-gray-500">{booking.bookingCode}</div>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100"><X className="w-4 h-4" /></button>
+        </div>
+
+        <div className="overflow-y-auto flex-1 p-7 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <div className="text-[10px] font-medium text-gray-400 uppercase tracking-wide mb-2">Receipt screenshot</div>
+            <ProofImage path={booking.paymentProofPath} className="w-full h-72" />
+            <div className="text-[11px] text-gray-400 mt-1.5">Click the image to enlarge.</div>
+          </div>
+          <div className="space-y-4 text-sm">
+            {[
+              ['Visitor', booking.visitorName ?? '—'],
+              ['Attraction', title],
+              ['Amount due', `₱${amount.toFixed(2)}`],
+              ['GCash reference', booking.paymentReference ?? '—'],
+              ['Submitted', booking.paymentSubmittedAt ? new Date(booking.paymentSubmittedAt).toLocaleString('en-PH') : '—'],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <div className="text-[10px] font-medium text-gray-400 uppercase tracking-wide">{k}</div>
+                <div className={`font-semibold text-gray-900 ${k === 'GCash reference' ? 'font-mono tracking-wide' : ''}`}>{v}</div>
+              </div>
+            ))}
+            <div className="text-[11px] text-blue-800 bg-blue-50 border border-blue-100 rounded-xl p-3 leading-snug">
+              Open the park's GCash account and confirm a payment of <strong>₱{amount.toFixed(2)}</strong> with this reference number before verifying.
+            </div>
+            {rejecting && (
+              <div>
+                <div className="text-[10px] font-medium text-gray-400 uppercase tracking-wide mb-1">Reason (sent to the visitor)</div>
+                <textarea value={reason} onChange={e => setReason(e.target.value.slice(0, 300))} rows={3} autoFocus
+                  placeholder="e.g. Amount does not match / reference not found"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-100 focus:border-red-400" />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-3 px-7 py-4 border-t border-gray-100 flex-shrink-0">
+          {rejecting ? (
+            <>
+              <button onClick={() => setRejecting(false)} disabled={busy} className="px-5 py-2.5 border border-gray-300 text-gray-700 rounded-full text-sm font-medium hover:bg-gray-50">Back</button>
+              <button onClick={reject} disabled={busy}
+                className="inline-flex items-center gap-2 px-6 py-2.5 bg-red-600 text-white rounded-full text-sm font-semibold hover:bg-red-700 disabled:opacity-60">
+                {busy && <Loader2 className="w-4 h-4 animate-spin" />} Confirm reject
+              </button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => setRejecting(true)} disabled={busy}
+                className="px-5 py-2.5 border border-red-200 text-red-600 rounded-full text-sm font-semibold hover:bg-red-50">Reject</button>
+              <button onClick={verify} disabled={busy}
+                className="inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-600 text-white rounded-full text-sm font-semibold hover:bg-emerald-700 disabled:opacity-60">
+                {busy && <Loader2 className="w-4 h-4 animate-spin" />} Verify &amp; mark paid
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>, document.body)
+}
+
 function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCancel, loading }: {
   title: string; message: string; confirmLabel: string; danger?: boolean
   onConfirm: () => void; onCancel: () => void; loading?: boolean
@@ -632,6 +736,8 @@ export default function AdminBookingsPage() {
   const [approveTarget, setApproveTarget] = useState<Booking | null>(null)
   const [rejectTarget, setRejectTarget]   = useState<Booking | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
+  // ✅ NEW — GCash receipt review
+  const [paymentTarget, setPaymentTarget] = useState<Booking | null>(null)
 
   useEffect(() => { fetchBookings() }, [params, statusFilter, payFilter, dateFrom, dateTo])
 
@@ -703,7 +809,7 @@ export default function AdminBookingsPage() {
         params: {
           ...params,
           status: statusFilter || undefined,
-          paymentStatus: payFilter || undefined,
+          ...payParams(payFilter),
           fromDate: dateFrom || undefined,
           toDate: dateTo || undefined,
         }
@@ -808,7 +914,7 @@ export default function AdminBookingsPage() {
           params: {
             page, pageSize, search: params.search,
             status: statusFilter || undefined,
-            paymentStatus: payFilter || undefined,
+            ...payParams(payFilter),
             fromDate: dateFrom || undefined,
             toDate: dateTo || undefined,
           }
@@ -834,6 +940,7 @@ export default function AdminBookingsPage() {
           total: true, value: r => Number(r.promoId ? r.paymentAmount : r.ridePrice) || 0 },
         { header: 'Status', breakdown: true, width: 14, value: r => r.status },
         { header: 'Payment Status', breakdown: true, width: 16, value: r => r.paymentStatus },
+        { header: 'Payment Method', width: 16, value: r => r.paymentMethod === 'GCash' ? `GCash${r.paymentReference ? ' (' + r.paymentReference + ')' : ''}` : 'On-site' },
       ]
       const meta = { title: 'Bookings Report', filters: exportFiltersSummary, preparedBy: user?.fullName ?? 'Admin' }
       const base = `amuseflow-bookings-${toISO(new Date())}`
@@ -1062,10 +1169,22 @@ export default function AdminBookingsPage() {
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                     <Badge label={b.status} />
                     <Badge label={b.paymentStatus} />
+                    {(b.paymentMethod === 'GCash' || b.paymentProofStatus === 'ForVerification' || b.paymentProofStatus === 'Rejected') && (
+                      <span title={b.paymentReference ? `GCash ref ${b.paymentReference}` : undefined}
+                        className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap ${paymentMethodTone(b)}`}>
+                        {paymentMethodLabel(b)}
+                      </span>
+                    )}
                     </div>
 
                     {/* Actions */}
                     <div className="flex items-center gap-2 flex-shrink-0 lg:min-w-[140px] justify-end">
+                      {b.paymentProofStatus === 'ForVerification' && b.paymentStatus === 'Unpaid' && (
+                        <button onClick={() => setPaymentTarget(b)} title="Review GCash payment"
+                          className="flex items-center gap-1.5 px-3 h-8 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-xl text-[11px] font-semibold transition-colors">
+                          <Receipt className="w-3.5 h-3.5" /> Review
+                        </button>
+                      )}
                       {b.status === 'Pending' ? (
                         <>
                           <button onClick={() => setApproveTarget(b)} title="Approve"
@@ -1077,9 +1196,9 @@ export default function AdminBookingsPage() {
                             <XCircle className="w-4 h-4" />
                           </button>
                         </>
-                      ) : (
+                      ) : !(b.paymentProofStatus === 'ForVerification' && b.paymentStatus === 'Unpaid') ? (
                         <span className="text-xs text-gray-300 italic">No action</span>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -1133,6 +1252,10 @@ export default function AdminBookingsPage() {
         onConfirm={doExport}
         onCancel={() => setExportOpen(false)}
       />
+
+      {paymentTarget && (
+        <PaymentReviewModal booking={paymentTarget} onClose={() => setPaymentTarget(null)} onDone={() => fetchBookings()} />
+      )}
 
       {/* Confirm Approve */}
       {approveTarget && (
