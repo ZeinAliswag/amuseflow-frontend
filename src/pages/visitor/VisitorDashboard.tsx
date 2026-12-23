@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import {
   Ticket, CheckCircle2, Clock, XCircle,
@@ -98,8 +99,8 @@ function PromoRidesModal({ promo, onClose }: { promo: RidePromo; onClose: () => 
   const totalPages = Math.max(1, Math.ceil(promo.rides.length / RIDES_MODAL_PAGE_SIZE))
   const pageRides = promo.rides.slice((page - 1) * RIDES_MODAL_PAGE_SIZE, page * RIDES_MODAL_PAGE_SIZE)
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-[60] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-[60] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="min-w-0">
@@ -157,7 +158,7 @@ function PromoRidesModal({ promo, onClose }: { promo: RidePromo; onClose: () => 
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -619,8 +620,8 @@ function GuestBookingModal({
   const birthdateTyped = guest.birthMonth || guest.birthDay || guest.birthYear
   const canSubmit = guest.name.trim().length > 0 && (!hasRestriction || fails.length === 0)
 
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[70] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-lg w-full shadow-2xl max-h-[85vh] overflow-y-auto">
         <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4 bg-emerald-100 text-emerald-600">
           <CheckCircle2 className="w-6 h-6" />
@@ -714,7 +715,7 @@ function GuestBookingModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -790,8 +791,8 @@ function PromoGuestBookingModal({
   const birthdateTyped = guest.birthMonth || guest.birthDay || guest.birthYear
   const canSubmit = guest.name.trim().length > 0 && (!hasRestriction || fails.length === 0)
 
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[70] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-lg w-full shadow-2xl max-h-[85vh] overflow-y-auto">
         <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4 bg-pink-100 text-pink-600">
           <PackageCheck className="w-6 h-6" />
@@ -878,20 +879,20 @@ function PromoGuestBookingModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
 function ImageZoom({ src, onClose }: { src: string; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 bg-black/80 z-[80] flex items-center justify-center p-4" onClick={onClose}>
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/80 z-[80] flex items-center justify-center p-4" onClick={onClose}>
       <div className="relative max-w-2xl max-h-[80vh]">
         <button onClick={onClose} className="absolute -top-3 -right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-lg z-10">
           <X className="w-4 h-4 text-gray-700" />
         </button>
         <img src={src} alt="Attraction" className="max-w-full max-h-[80vh] object-contain rounded-xl shadow-2xl" onClick={e => e.stopPropagation()} />
       </div>
-    </div>
+    </div>, document.body
   )
 }
 

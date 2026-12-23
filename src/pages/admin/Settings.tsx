@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ChevronDown, Save, Loader2, FerrisWheel, RotateCcw,
   ArrowDownToLine, ArrowUpToLine, Minus, Plus,
@@ -1458,8 +1459,8 @@ export default function AdminSettingsPage() {
 
       )}
 
-      {hoursImpact && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      {hoursImpact && createPortal(
+        <div className="fixed top-0 left-0 w-screen h-[100dvh] z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-8">
             <h3 className="text-lg font-bold text-gray-900">Some schedules no longer fit</h3>
             <p className="text-sm text-gray-600 mt-1">
@@ -1508,7 +1509,7 @@ export default function AdminSettingsPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>, document.body
       )}
 
     </div>

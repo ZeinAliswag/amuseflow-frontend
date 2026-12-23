@@ -139,8 +139,8 @@ function BookingRidesModal({ name, promoDate, rides, onClose }: {
   const totalPages = Math.max(1, Math.ceil(rides.length / RIDES_MODAL_PAGE_SIZE))
   const pageRides = rides.slice((page - 1) * RIDES_MODAL_PAGE_SIZE, page * RIDES_MODAL_PAGE_SIZE)
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-[60] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-[60] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="min-w-0">
@@ -194,7 +194,7 @@ function BookingRidesModal({ name, promoDate, rides, onClose }: {
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -494,8 +494,8 @@ function DateRangeModal({ from, to, onApply, onClose }: {
 
   const isActivePreset = (f: string, t: string) => tempFrom === f && tempTo === t
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
@@ -548,7 +548,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -674,8 +674,8 @@ function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCance
   title: string; message: string; confirmLabel: string; danger?: boolean
   onConfirm: () => void; onCancel: () => void; loading?: boolean
 }) {
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[70] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${danger ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'}`}>
           {danger ? <XCircle className="w-6 h-6" /> : <CheckCircle2 className="w-6 h-6" />}
@@ -695,7 +695,7 @@ function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCance
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, NavLink } from 'react-router-dom'
 import {
   LogOut, ChevronDown, History, KeyRound, X, Loader2,
@@ -45,8 +46,8 @@ function Avatar({ initials, color }: { initials: string; color: string }) {
 function LogoutConfirmModal({ loading, onConfirm, onCancel }: {
   loading: boolean; onConfirm: () => void; onCancel: () => void
 }) {
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[110] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[110] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mb-4">
           <LogOut className="w-6 h-6" />
@@ -64,7 +65,7 @@ function LogoutConfirmModal({ loading, onConfirm, onCancel }: {
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -162,8 +163,8 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
     } finally { setSaving(false) }
   }
 
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[100] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="flex items-center gap-2.5">
@@ -239,7 +240,7 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -586,8 +587,8 @@ function DateRangeModal({ from, to, onApply, onClose }: {
 
   const isActivePreset = (f: string, t: string) => tempFrom === f && tempTo === t
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-[120] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-[120] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
@@ -640,7 +641,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -669,8 +670,8 @@ function ActivityDetailModal({ log, onClose, role }: { log: ActivityLog; onClose
   // Same rule as MiniActivityPanel: only mask booking codes for the Ride
   // Attendant — a visitor should see their own booking codes in full.
   const formatDetails = (d: string) => role === 'Ride Attendant' ? maskBookingCodesInText(d) : d
-  return (
-    <div className="fixed inset-0 bg-black/40 z-[110] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-[110] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="flex items-center gap-2.5">
@@ -724,7 +725,7 @@ function ActivityDetailModal({ log, onClose, role }: { log: ActivityLog; onClose
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -780,8 +781,8 @@ function MiniActivityPanel({ role, onClose }: { role: 'Visitor' | 'Ride Attendan
 
   const grouped = groupLogsByDate(logs)
 
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[100] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="flex items-center gap-2.5">
@@ -899,7 +900,7 @@ function MiniActivityPanel({ role, onClose }: { role: 'Visitor' | 'Ride Attendan
           onClose={() => setDateModalOpen(false)}
         />
       )}
-    </div>
+    </div>, document.body
   )
 }
 

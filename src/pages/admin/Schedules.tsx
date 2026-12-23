@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import type { FormEvent } from 'react'
 import { Plus, Pencil, Calendar, Clock, Users, CheckCircle2, Trash2, Loader2, X, ChevronDown, Search, ChevronRight, ChevronLeft, UserCog, AlarmClock, Tag } from 'lucide-react'
 import type { Schedule, Ride, User } from '../../types'
@@ -187,8 +188,8 @@ function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCance
   title: string; message: string; confirmLabel: string; danger?: boolean
   onConfirm: () => void; onCancel: () => void; loading?: boolean
 }) {
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[70] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${danger ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'}`}>
           {danger ? <Trash2 className="w-6 h-6" /> : <CheckCircle2 className="w-6 h-6" />}
@@ -208,7 +209,7 @@ function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCance
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -347,8 +348,8 @@ function DayModal({ date, schedules, onClose, onEdit, onDelete}: {
     setPage(1) // reset to page 1 whenever the filter changes
   }
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div>
@@ -441,7 +442,7 @@ function DayModal({ date, schedules, onClose, onEdit, onDelete}: {
           </div>
         )}
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -1250,8 +1251,8 @@ export default function AdminSchedulesPage() {
       )}
 
       {/* Create / Edit Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+      {modalOpen && createPortal(
+        <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-5xl max-h-[94vh] overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between px-7 py-4 sticky top-0 bg-white z-10 border-b border-gray-100">
               <div className="flex items-center gap-3">
@@ -1548,7 +1549,7 @@ export default function AdminSchedulesPage() {
               </div>
             </form>
           </div>
-        </div>
+        </div>, document.body
       )}
 
       {/* Confirm Save */}

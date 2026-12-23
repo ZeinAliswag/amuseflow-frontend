@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Bell, CheckCheck, X, Calendar, Ticket,
   Search, ChevronLeft, ChevronRight, CalendarDays, ChevronDown,
@@ -326,8 +327,8 @@ function DateRangeModal({ from, to, onApply, onClose }: {
 
   const isActivePreset = (f: string, t: string) => tempFrom === f && tempTo === t
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
@@ -380,7 +381,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 

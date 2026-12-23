@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronDown, FileSpreadsheet, FileText, Download, Loader2, X } from 'lucide-react'
 
 export type ExportFormat = 'xlsx' | 'pdf'
@@ -67,8 +68,8 @@ export function ExportModal({ open, format, entityLabel, filtersSummary, fileBas
   if (!open) return null
   const chosen = FORMATS.find(f => f.id === format)!
 
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[70] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
         <div className="flex items-start justify-between px-6 pt-6">
           <div className="flex items-center gap-3">
@@ -107,7 +108,7 @@ export function ExportModal({ open, format, entityLabel, filtersSummary, fileBas
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 

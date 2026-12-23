@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Scan, CheckCircle2, Calendar, Clock, Users, AlertCircle, XCircle,
   Wallet, Loader2, Ticket, ChevronRight, ChevronLeft, ChevronDown, Sparkles, ClipboardCheck,
@@ -71,15 +72,15 @@ function getErrorMessage(e: any, fallback = 'Something went wrong.') {
 
 // ── Full-size image zoom overlay — same pattern used on the visitor dashboard ──
 function ImageZoom({ src, onClose }: { src: string; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 bg-black/80 z-[80] flex items-center justify-center p-4" onClick={onClose}>
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/80 z-[80] flex items-center justify-center p-4" onClick={onClose}>
       <div className="relative max-w-2xl max-h-[80vh]">
         <button onClick={onClose} className="absolute -top-3 -right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-lg z-10">
           <X className="w-4 h-4 text-gray-700" />
         </button>
         <img src={src} alt="Attraction" className="max-w-full max-h-[80vh] object-contain rounded-xl shadow-2xl" onClick={e => e.stopPropagation()} />
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -416,8 +417,8 @@ function DateRangeModal({ from, to, onApply, onClose }: {
 
   const isActivePreset = (f: string, t: string) => tempFrom === f && tempTo === t
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
@@ -470,7 +471,7 @@ function DateRangeModal({ from, to, onApply, onClose }: {
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -522,8 +523,8 @@ function RosterModal({ schedule, bookings, loading, onClose, onZoom }: {
   const others = bookings.filter(b => b.status !== 'Approved' && b.status !== 'Completed')
   const ridePhoto = schedule.rideImagePath ?? bookings.find(b => b.rideImagePath)?.rideImagePath
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[80vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="flex items-center gap-3 min-w-0">
@@ -674,7 +675,7 @@ function RosterModal({ schedule, bookings, loading, onClose, onZoom }: {
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { FormEvent } from 'react'
 import {
   Plus, Pencil, UserCheck, UserX, Users, Filter,
@@ -166,8 +167,8 @@ function ConfirmModal({
   confirmLabel: string; danger?: boolean
   onConfirm: () => void; onCancel: () => void; loading?: boolean
 }) {
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[70] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${
           danger ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'
@@ -193,7 +194,7 @@ function ConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 

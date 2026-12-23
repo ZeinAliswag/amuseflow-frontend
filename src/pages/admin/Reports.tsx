@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { flushSync, createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import {
   BarChart3, Star, Printer, FerrisWheel, BadgePercent,
@@ -277,8 +277,8 @@ function ReportDateRangeModal({ from, to, onApply, onClose }: {
 
   const isActivePreset = (f: string, t: string) => tempFrom === f && tempTo === t
 
-  return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/40 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
           <div className="flex items-center gap-2.5">
@@ -332,7 +332,7 @@ function ReportDateRangeModal({ from, to, onApply, onClose }: {
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -1615,8 +1615,8 @@ export default function AdminReportsPage() {
       {/* ✅ NEW — confirm-before-download modal, shared by both "Download
           PDF" and "Download Word" (the actual generation only runs once the
           admin confirms; see doDownloadPdf / doDownloadWord). */}
-      {confirmDownload && (
-        <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
+      {confirmDownload && createPortal(
+        <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[70] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
             <div className="w-12 h-12 rounded-full flex items-center justify-center mb-4 bg-blue-100 text-blue-600">
               {confirmDownload === 'pdf' ? <FileDown className="w-6 h-6" /> : <FileText className="w-6 h-6" />}
@@ -1638,7 +1638,7 @@ export default function AdminReportsPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>, document.body
       )}
     </div>
   )

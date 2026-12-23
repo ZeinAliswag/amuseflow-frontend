@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import type { FormEvent } from 'react'
 import {
   Plus, Pencil, Trash2, RotateCcw, Upload,
@@ -187,8 +188,8 @@ function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCance
   title: string; message: string; confirmLabel: string; danger?: boolean
   onConfirm: () => void; onCancel: () => void; loading?: boolean
 }) {
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-[70] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl p-7 sm:p-8 max-w-md w-full shadow-2xl">
         <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${danger ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}`}>
           {danger ? <Trash2 className="w-6 h-6" /> : <CheckCircle2 className="w-6 h-6" />}
@@ -208,14 +209,14 @@ function ConfirmModal({ title, message, confirmLabel, danger, onConfirm, onCance
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
 // ── Image Zoom Overlay ─────────────────────────────────────────
 function ImageZoom({ src, onClose }: { src: string; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 bg-black/80 z-[80] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/80 z-[80] flex items-center justify-center p-4">
       <div className="relative max-w-2xl max-h-[80vh]">
         <button onClick={onClose}
           className="absolute -top-3 -right-3 w-8 h-8 bg-white rounded-full flex items-center justify-center shadow-lg hover:bg-gray-100 transition-colors z-10">
@@ -223,7 +224,7 @@ function ImageZoom({ src, onClose }: { src: string; onClose: () => void }) {
         </button>
         <img src={src} alt="Attraction" className="max-w-full max-h-[80vh] object-contain rounded-xl shadow-2xl" />
       </div>
-    </div>
+    </div>, document.body
   )
 }
 
@@ -916,8 +917,8 @@ export default function AdminRidesPage() {
       {/* ✅ CHANGED — no more click-outside-to-close: an accidental click on
           the backdrop (e.g. missing a button) used to exit the whole form.
           Now the modal only closes via the explicit X button or Cancel. */}
-      {modalOpen && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+      {modalOpen && createPortal(
+        <div className="fixed top-0 left-0 w-screen h-[100dvh] bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between px-8 py-6 border-b border-gray-100 sticky top-0 bg-white z-10">
               <div className="flex items-center gap-3">
@@ -1229,7 +1230,7 @@ export default function AdminRidesPage() {
               </div>
             </form>
           </div>
-        </div>
+        </div>, document.body
       )}
 
       {/* Confirm Delete Modal */}
